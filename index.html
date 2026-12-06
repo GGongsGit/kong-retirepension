@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>퇴직설계 시뮬레이터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE work: 프라이빗뱅킹 은퇴설계 리포트처럼 차분하고 정확하게
+   IDEA 은행 창구에서 출력해 주는 '은퇴 현금흐름 설계서' — 조건지, 요약, 생애 타임라인, 표
+   PICTURE 나이 축 하나로 이어지는 생애 타임라인 + 나이별 수입 막대
+   COLOUR 흰 바탕, 먹색 잉크, 어스 톤 — 국민연금 올리브, 퇴직연금 클레이, 근로 스톤, 기타 플럼 / 밤 #111315
+   TYPE Pretendard Variable 하나로 굵기 대비
+   LAYOUT 노트북: 왼쪽 조건지 330px(고정 스크롤), 오른쪽 리포트 / 폰: 요약, 타임라인, 차트, 표, 조건지 */
+:root{color-scheme:light dark;--liv:light-dark(#2b59c3,#7fa6ff);--cB:var(--bad);
+--bg:light-dark(#ffffff,#111315);--side:light-dark(#f6f6f3,#16191c);--card:light-dark(#ffffff,#181b1f);
+--ink:light-dark(#17191c,#ecedee);--ink2:light-dark(#4d535b,#a9b0b8);--ink3:light-dark(#80868e,#7d858d);
+--rule:light-dark(#e6e6e1,#2a2e33);--rule2:light-dark(#cfd0ca,#3a3f45);--field:light-dark(#ffffff,#1d2125);
+--nps:light-dark(#6f8b4e,#9bb57a);--irp:light-dark(#b5704f,#d38f6d);--wage:light-dark(#8a8f98,#9aa0a8);--pick:light-dark(#c27a00,#ffc53d);--cW:var(--wage);--cN:var(--nps);--cI:var(--irp);--cO:var(--oth);--cD:var(--oth);--oth:light-dark(#8c6a8f,#b292b5);
+--npsT:light-dark(#eef2e7,#252c1d);--irpT:light-dark(#f6ebe5,#33241c);--wageT:light-dark(#f0f1f3,#24272b);--othT:light-dark(#f3edf3,#2d2430);
+--good:light-dark(#127a55,#3fbf8c);--bad:light-dark(#c62828,#ff6b6b);--hl:light-dark(#fff6df,#2c2616)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.2}
+.num{font-variant-numeric:tabular-nums}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(2vw,16px);border-bottom:1px solid var(--rule)}
+.top h1{font-size:20px;font-weight:750}
+.ttl{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+.top p{margin:0;color:var(--ink3);font-size:13px}
+.top .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-size:12px;color:var(--ink2);border:1px solid var(--rule2);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.btn{font:600 13px inherit;font-family:inherit;min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--rule2);background:var(--card);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--ink2)}
+.btn.ghost{background:none;border-style:dashed;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,8px);z-index:80;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:9px 16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.jump{display:none;text-decoration:none}
+.wrap{display:grid;grid-template-columns:330px minmax(0,1fr)}
+aside{background:var(--side);border-right:1px solid var(--rule)}
+@media(min-width:901px){aside{position:sticky;top:0;height:100vh;overflow-y:auto}}
+.form{padding:2px 16px 16px}
+.grp{padding:10px 0 7px;border-bottom:1px solid var(--rule)}
+.grp:last-of-type{border-bottom:0}
+.grp h2{font-size:14.5px;font-weight:800;letter-spacing:-.01em;color:var(--ink);margin:0 -4px 6px;padding:7px 10px 7px 8px;border-radius:7px;display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;white-space:nowrap;background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 3px 0 0 var(--ink2)}
+.grp h2:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.grp h2:focus{outline:none}
+.grp h2:focus-visible{background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.grp:not(.closed){background:light-dark(#ffffff,#262b32);border:1px solid light-dark(#c9cbc4,#454c55);border-radius:10px;padding:6px 8px 10px;margin:8px -6px 10px;box-shadow:0 2px 10px light-dark(rgba(0,0,0,.07),rgba(0,0,0,.35))}
+.grp:not(.closed) h2{margin:0 -4px 8px;background:color-mix(in srgb,var(--ink) 11%,transparent);box-shadow:inset 4px 0 0 var(--ink)}
+.grp:not(.closed) h2::before{color:var(--ink);background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.grp.closed h2{color:var(--ink2);font-weight:700;background:color-mix(in srgb,var(--ink) 3.5%,transparent)}
+.grp.closed h2:hover{color:var(--ink)}
+
+.grp h2::before{content:'▾';display:grid;place-items:center;width:18px;height:18px;border-radius:50%;flex:none;font-size:10px;color:var(--ink2);background:color-mix(in srgb,var(--ink) 9%,transparent);transition:transform .15s}
+.grp.closed h2::before{transform:rotate(-90deg)}
+.grp.closed h2{margin-bottom:0;box-shadow:inset 3px 0 0 var(--rule2)}
+.grp h2 .gs{margin-left:auto;font-size:12px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:none}
+.grp.closed h2 .gs{display:block}
+.grp.closed>*:not(h2){display:none!important}
+.grp.closed{padding-bottom:6px}
+.gall{display:flex;justify-content:flex-end;gap:4px;margin:6px 0 -4px}
+.gall button{font:600 12px inherit;font-family:inherit;border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 6px;border-radius:5px}
+.gall button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:4px 0}
+.f>label{font-size:13.5px;line-height:1.3;color:var(--ink2)}
+.f>label .auto.man{color:var(--irp)}
+.sw .stag{font-size:11.5px;font-weight:700;color:var(--ink3);border:1px solid var(--rule2);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.f>label .auto{font-size:11.5px;font-weight:700;color:var(--nps);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.in{display:flex;align-items:center;height:30px;border:1px solid var(--rule2);border-radius:7px;background:var(--field);padding:0 8px 0 3px;width:118px}
+.in:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 12%,transparent)}
+.in input{width:100%;border:0;outline:0;background:none;color:var(--ink);font:700 14.5px inherit;font-family:inherit;text-align:right;font-variant-numeric:tabular-nums;padding:0 6px;-moz-appearance:textfield}
+.in input::-webkit-outer-spin-button,.in input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.in:has(input:disabled){background:transparent;border-style:dashed}
+.in input:disabled{color:var(--ink2);-webkit-text-fill-color:var(--ink2)}
+.in span{font-size:12.5px;color:var(--ink3);white-space:nowrap}
+.pair{display:flex;gap:6px}
+.pair .in{width:auto}
+.pair .y{width:80px}.pair .m{width:58px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:18px;border-radius:99px;background:var(--rule2);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.sw input:checked{background:var(--nps)}
+.sw input:checked::after{transform:translateX(14px)}
+.sw input:focus-visible,.btn:focus-visible,.cell:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.dv{font-size:12.5px;line-height:1.5;color:var(--ink2);background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:7px;padding:5px 9px;margin:4px 0 2px}
+.dv b{color:var(--ink);font-weight:650}
+.dv .w{color:var(--bad);font-weight:650}
+main{padding:22px max(2.2vw,16px) 48px}
+.sum{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);border:1px solid var(--rule);border-radius:12px;background:var(--card)}
+.sum .a{padding:20px 22px}
+.sum .lab{font-size:15px;color:var(--ink2);font-weight:700}
+.sum h2{font-size:clamp(18px,2vw,22px);font-weight:700;margin:6px 0 12px;text-wrap:balance}
+.sum .big{font-size:clamp(36px,4.6vw,52px);font-weight:800;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.sum .big small{font-size:.42em;font-weight:600;margin-left:4px;color:var(--ink2)}
+.sum .cap{font-size:13.5px;color:var(--ink2);margin:10px 0 0}
+.bigrow{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap}
+.bigrow .cap{margin:0!important}
+.sum .cap b{color:var(--good)}
+.stats{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid var(--rule)}
+.stats>div{padding:14px 18px;border-bottom:1px solid var(--rule)}
+.stats>div:nth-child(odd){border-right:1px solid var(--rule)}
+.stats>div:nth-last-child(-n+2){border-bottom:0}
+.stats span{display:block;font-size:12.5px;color:var(--ink3)}
+.stats b{display:block;font-size:19px;font-weight:700;margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats em{display:block;font-style:normal;font-size:12px;color:var(--ink2);margin-top:1px}
+.blk{margin-top:26px}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.livk{display:inline-flex;align-items:center;gap:8px;align-self:center;font-size:13px;color:var(--ink)}
+.livk i{display:block;width:30px;border-top:2px dashed var(--liv)}
+.livk b{font-weight:650;color:var(--liv);border:1px solid var(--liv);border-radius:7px;padding:3px 10px;white-space:nowrap}
+.hd h3{font-size:17px;font-weight:700}
+.hd p{margin:0;font-size:13px;color:var(--ink3)}
+.hdr{display:flex;align-items:center;gap:12px}
+.sw.mini{margin:0;font-size:12.5px;gap:7px;color:var(--ink2)}
+.tl{border:1px solid var(--rule);border-radius:12px;padding:14px 18px 10px;background:var(--card)}
+.lane{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:10px;height:40px}
+.lane>span{font-size:13px;color:var(--ink2);font-weight:600}
+.trk{position:relative;height:26px;border-radius:6px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.seg{position:absolute;top:0;bottom:0;border-radius:6px;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.seg .st{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.seg.wage{background:var(--wageT);color:var(--wage);box-shadow:inset 0 0 0 1px var(--wage)}
+.seg.oth{background:var(--othT);color:var(--oth);box-shadow:inset 0 0 0 1px var(--oth)}
+.seg.nps{background:var(--nps);color:light-dark(#fff,#0c1410)}
+.seg.nps.sv{background:color-mix(in srgb,var(--nps) 72%,var(--card))}
+.grid .dl{position:absolute;top:18px;bottom:20px;border-left:2px dashed var(--ink2);z-index:2;pointer-events:none}
+.grid .dl i{position:absolute;top:6px;right:5px;padding:0 5px;border-radius:4px;background:var(--card);font-style:normal;font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.grid .ext{position:absolute;top:0;bottom:0;right:0;background:color-mix(in srgb,var(--ink) 5%,transparent);pointer-events:none}
+.seg.irp1{background:var(--irpT);color:var(--irp);box-shadow:inset 0 0 0 1px var(--irp)}
+.seg.irp2{background:var(--irp);color:light-dark(#fff,#1a0d08)}
+.lane.amt{height:24px;margin-top:-6px}
+.lane.amt>span{font-size:12px;font-weight:500;color:var(--ink3)}
+.lane.amt .trk{background:none;height:18px}
+.lane.amt i{position:absolute;top:0;transform:translateX(-50%);font-style:normal;font-size:11.5px;color:var(--irp);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lane.amt i.big{font-weight:750}
+.pin{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);border-radius:2px}
+.pin::after{content:"";position:absolute;top:-3px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.axis{position:relative;height:22px;margin-left:98px;font-size:12px;color:var(--ink3)}
+.axis.yr{height:20px;margin-bottom:4px;color:var(--ink2);font-weight:600;font-size:11.5px}
+.tlb{position:relative}
+.grid{position:absolute;top:0;bottom:0;left:98px;right:0;pointer-events:none;z-index:2}
+.grid b{position:absolute;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.axis{font-variant-numeric:tabular-nums}
+.axis i{position:absolute;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#p-fa .fig{flex:1;min-height:260px}
+.card{border:1px solid var(--rule);border-radius:12px;padding:16px 18px;background:var(--card)}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12px "Pretendard Variable",Pretendard,sans-serif;fill:var(--ink3);font-variant-numeric:tabular-nums}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2);margin-top:8px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.5;white-space:nowrap;opacity:0;transform:translate(-50%,-100%);transition:opacity .1s;z-index:2;font-variant-numeric:tabular-nums}
+.tip b{font-weight:700}
+.tip.on{opacity:1}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap}
+th{font-size:12.5px;font-weight:600;color:var(--ink3);border-bottom:1px solid var(--rule2)}
+td{border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:12px}
+.psrow{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:8px;flex:none}
+.psrow .psub{margin:0}
+.btn.sm{min-height:30px;padding:0 12px;font-size:12.5px}
+.pop{--pBg:light-dark(#eef5fd,#121d2b);--pHd:light-dark(#d6e8fa,#19304a);--pCard:light-dark(#ffffff,#172739);--pLine:light-dark(#7db7e8,#3f7fbf);position:fixed;z-index:60;left:0;top:0;width:min(680px,94vw);max-height:min(80vh,720px);overflow:auto;background:var(--pBg);border:1.5px solid var(--pLine);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.18)}
+.pop[hidden]{display:none}
+.pophd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:9px 10px 9px 16px;background:linear-gradient(180deg,var(--pHd),color-mix(in srgb,var(--pHd) 60%,var(--pBg)));border-bottom:1px solid var(--pLine);cursor:move;user-select:none;touch-action:none}
+.pophd b{font-size:14px}
+.pophint{font-size:12px;color:var(--ink3);flex:1}
+.popx{width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--ink2);font-size:20px;line-height:1;cursor:pointer}
+.popx:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.popx:focus-visible{outline:2px solid var(--ink)}
+.pop .why section{background:var(--pCard)}
+.pophd b{color:light-dark(#0d4f86,#9fd2ff)}
+.pop.drag{opacity:.94;box-shadow:0 26px 70px rgba(0,0,0,.45)}
+.why section{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--card)}
+.why section.b{border-color:color-mix(in srgb,var(--pick) 55%,var(--rule))}
+.why section.s{border-color:color-mix(in srgb,light-dark(#0b8fd6,#5cc8ff) 60%,var(--rule))}
+.why .tg{display:inline-block;font-size:11.5px;font-weight:800;border:1px solid currentColor;border-radius:5px;padding:0 6px;line-height:18px;margin-right:6px}
+.why section.b .tg{color:var(--pick)}.why section.s .tg{color:light-dark(#0b8fd6,#5cc8ff)}
+.why h4{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-size:14px;font-weight:700;margin:0 0 6px}
+.why .k{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.why .k small{font-size:12.5px;font-weight:600;color:var(--ink3);margin-left:6px}
+.why ul{margin:0;padding-left:16px;font-size:12.5px;line-height:1.6;color:var(--ink2)}
+.why li b{color:var(--ink);font-weight:650}
+.why .d{margin-top:6px;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+.why .d b{color:var(--ink)}
+.mx{border:1px solid var(--rule);border-radius:12px;background:var(--card);overflow:hidden;container:mxc/inline-size}
+.mx table{min-width:560px}
+.mx th{text-align:center;padding:6px 6px;line-height:1.3;font-size:13px}
+.mx th small{display:block;font-weight:500;color:var(--ink3);font-size:11.5px}
+.mx th.me{color:var(--ink)}
+.mx th.corner{position:relative;min-width:118px;height:44px;padding:0;background:linear-gradient(to top right,transparent calc(50% - .5px),var(--rule2) calc(50% - .5px),var(--rule2) calc(50% + .5px),transparent calc(50% + .5px))}
+.mx th.corner span{position:absolute;font-size:12px;font-weight:700;white-space:nowrap}
+.mx th.corner .cn{right:6px;top:4px;color:var(--nps)}
+.mx th.corner .cr{left:6px;bottom:4px;color:var(--irp)}
+.mx td{padding:0;border-bottom:1px solid var(--rule);border-left:1px solid var(--rule)}
+.mx td:first-child{border-left:0;padding:6px 8px;white-space:normal;font-weight:650;font-size:13px;line-height:1.3;min-width:118px;max-width:150px}
+.mx td:first-child small{display:block;font-weight:400;color:var(--ink3);font-size:11.5px;line-height:1.25;margin-top:1px}
+.mx tr:last-child td{border-bottom:0}
+.cell{display:block;width:100%;min-height:0;padding:6px 9px 11px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:right;cursor:pointer;position:relative}
+.cell:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.cell .v{display:block;font-size:17px;line-height:1.25;font-weight:700;font-variant-numeric:tabular-nums}
+.cell .s{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px;line-height:1.25}
+.cell.sel{--sky:light-dark(#0b8fd6,#5cc8ff);box-shadow:inset 0 0 0 2px var(--sky);animation:selBlink 1.1s ease-in-out infinite}
+@keyframes selBlink{0%,100%{box-shadow:inset 0 0 0 2px var(--sky),0 0 10px color-mix(in srgb,var(--sky) 55%,transparent)}50%{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--sky) 15%,transparent),0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.cell.sel{animation:none}}
+.cell.neg .v{color:var(--bad)}
+.badge{position:absolute;left:6px;top:7px;font-size:11.5px;font-weight:800;color:var(--pick);border:1px solid var(--pick);border-radius:4px;padding:0 5px;line-height:17px}
+.cell.best{padding-top:6px}
+@container mxc (max-width:520px){.cell.best{padding-top:26px!important}.cell.best .v{padding-left:0!important}}
+.cell.best .v{color:var(--pick);font-size:18px;padding-left:56px}
+.cell.best .s{color:var(--ink2)}
+.bar{position:absolute;left:9px;right:9px;bottom:5px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.bar i{display:block;height:100%;border-radius:2px;background:light-dark(#555b63,#6a7079)}
+.yt{border:1px solid var(--rule);border-radius:12px;background:var(--card);max-height:560px;overflow:auto}
+.yt th{position:sticky;top:0;background:var(--card);z-index:1}
+.yt tr.hl td{background:var(--hl)}
+.olist{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.oi{border:1px solid var(--rule2);border-radius:9px;padding:6px 8px 4px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.oih{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.oih .no{flex:none;width:18px;height:18px;border-radius:5px;background:var(--othT);color:var(--oth);font-size:11px;font-weight:800;display:grid;place-items:center}
+.oi-nm{flex:1;min-width:0;height:26px;border:1px solid transparent;border-radius:6px;background:none;color:var(--oth);font:700 13px inherit;font-family:inherit;padding:0 6px}
+.oi-nm:hover{border-color:var(--rule2)}
+.oi-nm:focus{outline:0;border-color:var(--oth);background:var(--field)}
+.oi-x{flex:none;width:24px;height:24px;border:0;border-radius:6px;background:none;color:var(--ink3);font-size:17px;line-height:1;cursor:pointer}
+.oi-x:hover{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.oi .f{margin:3px 0}
+.oic{display:flex;gap:14px;margin:4px 0 2px;font-size:12px;color:var(--ink2)}
+.oic label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.oic input{accent-color:var(--oth);width:14px;height:14px;margin:0}
+.oadd{width:100%;margin:2px 0 4px;border-style:dashed;color:var(--oth)}
+.oadd:hover{background:color-mix(in srgb,var(--oth) 10%,transparent)}
+.lane>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt td.mo{color:var(--pick);font-weight:700}
+.runit{margin:-4px 0 6px;text-align:right;font-size:12px;color:var(--ink3)}
+.rbtn{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.rbtn:hover{background:color-mix(in srgb,var(--ink) 85%,var(--bg));border-color:var(--ink)}
+dialog.rep{width:min(1080px,96vw);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;border:1.5px solid var(--rule2);border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.5);overflow:hidden}
+dialog.rep[open]{display:flex;flex-direction:column}
+dialog.rep::backdrop{background:rgba(0,0,0,.6)}
+.rtool{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 20px;cursor:move;user-select:none;touch-action:none;border-bottom:1px solid var(--rule2);background:var(--card)}
+.rtool b{font-size:16px}
+.rtool span{flex:1;font-size:12.5px;color:var(--ink3)}
+.rtool .btn{font-weight:700}
+.rbody{flex:1;min-height:0;overflow:auto;padding:20px}
+.rpaper{max-width:980px;margin:0 auto;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:28px 34px 34px}
+.rpaper h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.rpaper .rmeta{margin:4px 0 0;font-size:12.5px;color:var(--ink3)}
+.rpaper .rh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+.rpaper section{margin-top:22px}
+.rpaper h2{margin:0 0 10px;font-size:15.5px;padding-left:9px;border-left:4px solid var(--pick)}
+.rselgrp{--sk:light-dark(#0b8fd6,#5cc8ff);margin-top:24px;border-left:4px solid var(--sk);padding:0 0 4px 16px}
+.rselhd{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--sk) 12%,transparent);border:1px solid color-mix(in srgb,var(--sk) 45%,transparent)}
+.rselhd .tg{font-size:12px;font-weight:800;color:var(--sk);border:1px solid var(--sk);border-radius:5px;padding:1px 8px}
+.rselhd b{font-size:15.5px}
+.rselhd em{font-style:normal;font-size:12.5px;color:var(--ink2)}
+.rselgrp section:first-of-type{margin-top:16px}
+.rselgrp h2{border-left-color:var(--sk)}
+.rselgrp h2::after{content:'· 선택한 방안';margin-left:8px;font-size:11.5px;font-weight:700;color:var(--sk)}
+.rcmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.rplan{border:1.5px solid var(--rule2);border-radius:10px;padding:12px 14px}
+.rplan.rec{border-color:var(--pick);background:color-mix(in srgb,var(--pick) 8%,transparent)}
+.rplan.mine{border-color:light-dark(#0b8fd6,#5cc8ff);background:color-mix(in srgb,light-dark(#0b8fd6,#5cc8ff) 7%,transparent)}
+.rplan .tg{display:inline-block;font-size:11.5px;font-weight:800;border-radius:5px;padding:1px 7px;border:1px solid currentColor}
+.rplan.rec .tg{color:var(--pick)}
+.rplan.mine .tg{color:light-dark(#0b8fd6,#5cc8ff)}
+.rplan h4{margin:6px 0 2px;font-size:14.5px}
+.rplan .big{font-size:26px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
+.rplan.rec .big{color:var(--pick)}
+.rplan.mine .big{color:light-dark(#0b8fd6,#5cc8ff)}
+.rplan em{display:block;font-style:normal;font-size:11.5px;color:var(--ink3)}
+.rplan ul{margin:8px 0 0;padding:0;list-style:none;font-size:12px;color:var(--ink2)}
+.rplan li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px dashed var(--rule)}
+.rplan li i{font-style:normal;color:var(--ink3);font-weight:600}
+.rkpi.r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rkpi.r4>div:first-child{background:none}
+.rkpi.r4>div:first-child b{font-size:17px;color:inherit}
+.rkpi{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.rkpi>div{padding:12px 14px;border-left:1px solid var(--rule)}
+.rkpi>div:first-child{border-left:0;background:color-mix(in srgb,var(--pick) 9%,transparent)}
+.rkpi span{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
+.rkpi b{display:block;font-size:17px;margin-top:2px;font-variant-numeric:tabular-nums}
+.rkpi>div:first-child b{font-size:15px;color:var(--pick)}
+.rkpi .big{font-size:28px;font-weight:800;color:var(--pick);line-height:1.2}
+.rkpi em{display:block;font-style:normal;font-size:11.5px;color:var(--ink3);margin-top:2px}
+.rin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px}
+.rin div{border-top:1px solid var(--rule);padding:8px 0}
+.rin h4{margin:0 0 4px;font-size:12.5px;color:var(--ink)}
+.rin dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:12px}
+.rin dt{color:var(--ink3)}
+.rin dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.rt{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.rt th,.rt td{border:1px solid var(--rule);padding:6px 8px;text-align:right}
+.rt th{background:color-mix(in srgb,var(--ink) 6%,transparent);text-align:center;font-weight:700}
+.rt td:first-child{text-align:left;font-weight:600}
+.rt td small{display:block;color:var(--ink3);font-weight:400;font-size:11px}
+.rt td.best{color:var(--pick);font-weight:800}
+.rt td.sel{box-shadow:inset 0 0 0 2px light-dark(#0b8fd6,#5cc8ff)}
+.rpaper .cmt{margin-top:10px}
+.rsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 22px;font-size:12.5px;margin:0 0 12px;padding:0;list-style:none}
+.rsel li{padding:5px 0;border-bottom:1px dashed var(--rule);color:var(--ink2)}
+.rsel b{color:var(--ink)}
+.rtl{border:1px solid var(--rule);border-radius:10px;padding:6px 12px 2px}
+.rch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rch h2{grid-column:1/-1;margin-bottom:0}
+.rch figure{margin:0;border:1px solid var(--rule);border-radius:10px;padding:10px 12px}
+.rch figcaption{font-size:12.5px;font-weight:700;margin-bottom:4px}
+.rch svg{display:block;width:100%;height:auto;overflow:visible}
+.rch .lg{margin-top:4px}
+.ryt{overflow:auto;border:1px solid var(--rule);border-radius:10px}
+.ryt table{width:100%;font-size:11.5px}
+.ryt th{position:static!important}
+.rpaper .notes{display:block}
+.rpaper .notes>div{margin-bottom:6px}
+.rpaper .notes h4{margin:8px 0 2px;font-size:13px}
+.rpaper .notes ul{margin:0;padding-left:18px;font-size:11.5px;line-height:1.55;color:var(--ink2)}
+.rfoot{margin:22px 0 0;padding-top:10px;border-top:1px solid var(--rule);font-size:11.5px;color:var(--ink3);line-height:1.6}
+@media(max-width:820px){.rcmp{grid-template-columns:minmax(0,1fr)}.rkpi{grid-template-columns:repeat(2,minmax(0,1fr))}.rkpi>div:first-child{grid-column:1/-1}.rin{grid-template-columns:minmax(0,1fr)}.rsel{grid-template-columns:minmax(0,1fr)}.rpaper{padding:18px}}
+#printArea{display:none}
+.ryt{max-height:none!important;height:auto!important;flex:none!important}
+.ryt th,.ryt td{padding:4px 6px}
+.ryt td .n{display:block;margin:0!important;font-size:10px;line-height:1.2}
+.ryt tr.exthd td{white-space:normal}
+@media print{
+ @page{size:A4;margin:10mm}
+ html:has(#printArea:not(:empty)){color-scheme:light}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ html:has(#printArea:not(:empty)),body:has(#printArea:not(:empty)){height:auto!important;min-height:0!important;overflow:visible!important;display:block!important;background:#fff!important}
+ body:has(#printArea:not(:empty))>*:not(#printArea){display:none!important}
+ #printArea:not(:empty){display:block!important}
+ #printArea .rpaper{border:0;border-radius:0;padding:0;margin:0;max-width:none;width:auto;background:#fff}
+ #printArea section{break-inside:avoid-page}
+ #printArea section.rflow{break-inside:auto}
+ #printArea .rkpi.r4{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #printArea .rcmp{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #printArea .rin{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #printArea .rch{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #printArea .ryt{overflow:visible!important;border:0}
+ #printArea .ryt table{font-size:7.8px;width:100%;min-width:0;table-layout:auto}
+ #printArea .ryt th,#printArea .ryt td{padding:2px 2px;white-space:nowrap}
+ #printArea .ryt th{position:static!important;white-space:normal}
+ #printArea .ryt tr{break-inside:avoid}
+ #printArea .rt{font-size:10.5px}
+ #printArea .tl .seg{font-size:9px}
+ #printArea .cell.sel,#printArea .rt td.sel{animation:none}
+}
+
+.chipbtn{background:var(--card);font:inherit;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:var(--ink2);transition:background .15s,color .15s,border-color .15s}
+.chipbtn span{color:var(--ink);font-weight:800}
+.chipbtn:hover{color:var(--ink);border-color:var(--ink2);background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+.chipbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+dialog.help{--pBg:light-dark(#eef5fd,#121d2b);--pHd:light-dark(#d6e8fa,#19304a);--pCard:light-dark(#ffffff,#172739);--pLine:light-dark(#7db7e8,#3f7fbf);width:min(1040px,94vw);height:min(86vh,860px);max-width:none;max-height:none;padding:0;border:1.5px solid var(--pLine);border-radius:14px;background:var(--pBg);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.45);overflow:hidden}
+dialog.help[open]{display:flex;flex-direction:column}
+dialog.help::backdrop{background:rgba(0,0,0,.55)}
+.hhd{flex:none;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 20px;background:linear-gradient(180deg,var(--pHd),color-mix(in srgb,var(--pHd) 60%,var(--pBg)));border-bottom:1px solid var(--pLine)}
+.hhd b{font-size:16px}
+.hhd span{font-size:12.5px;color:var(--ink3);flex:1}
+.hbody{flex:1;min-height:0;display:grid;grid-template-columns:196px minmax(0,1fr)}
+.hnav{border-right:1px solid var(--pLine);padding:12px 8px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.hnav a{display:block;padding:7px 10px;border-radius:7px;font-size:13px;font-weight:600;color:var(--ink2);text-decoration:none}
+.hnav a:hover,.hnav a.on{background:color-mix(in srgb,var(--pLine) 22%,transparent);color:var(--ink)}
+.hmain{overflow:auto;padding:16px 22px 28px;scroll-behavior:smooth}
+.hmain section{background:var(--pCard);border:1px solid color-mix(in srgb,var(--pLine) 45%,transparent);border-radius:12px;padding:14px 18px;margin-bottom:14px;scroll-margin-top:12px}
+.hmain h3{margin:0 0 4px;font-size:16px;color:var(--pick)}
+.hmain .lead{margin:0 0 10px;font-size:13px;color:var(--ink2);line-height:1.6}
+.hmain dl{margin:0;display:grid;grid-template-columns:minmax(140px,190px) minmax(0,1fr);gap:0;font-size:13px;line-height:1.6}
+.hmain dt{font-weight:700;color:var(--ink);padding:7px 12px 7px 0;border-top:1px solid var(--rule)}
+.hmain dd{margin:0;padding:7px 0;color:var(--ink2);border-top:1px solid var(--rule)}
+.hmain dd b{color:var(--ink)}
+.hmain dt:first-of-type,.hmain dt:first-of-type+dd{border-top:0}
+.hmain .notes{display:block}
+.hmain .notes h4{margin:12px 0 4px;font-size:14px;color:var(--ink)}
+.hmain .notes ul{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink2)}
+.hmain .notes li{margin:3px 0}
+.hmain .warn{font-size:12.5px;color:var(--ink3);line-height:1.6;margin:0}
+@media(max-width:720px){.hbody{grid-template-columns:minmax(0,1fr)}.hnav{display:none}.hmain dl{grid-template-columns:minmax(0,1fr)}.hmain dt{padding-bottom:0}.hmain dd{border-top:0;padding-top:2px}}
+
+.cmt{--yl:var(--pick);flex:none;margin-top:4px;padding:0 2px 0 24px;font-size:12.5px;line-height:1.55;color:var(--ink2)}
+.cmt:empty{display:none}
+.cmt b{font-weight:800;color:var(--ink)}
+.cmt .h{display:block;margin:0 0 2px -24px;font-weight:800;font-size:14.5px;color:var(--yl)}
+.cmt .h b{color:var(--yl)}
+tr.ext td{color:var(--ink2);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+tr.exthd td{text-align:left!important;font-size:12px;font-weight:700;color:var(--ink2);border-top:2px dashed var(--rule2);background:color-mix(in srgb,var(--ink) 6%,transparent);padding:6px 10px}
+.yt td.neg{color:var(--bad)}
+.yt td .n{font-size:11.5px;color:var(--ink3);margin-left:4px}
+.yt tbody tr:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.dtool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;font-size:13px;color:var(--ink2)}
+.dtool .sp{flex:1}
+.dseg{border:1px solid var(--rule);border-radius:9px;padding:8px 9px 8px;margin:8px 0 2px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pset{border:1px solid var(--rule);border-radius:9px;padding:8px 10px 6px;margin:6px 0 2px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.psh{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}.psh b{font-size:13.5px}.psh span{font-size:11.5px;color:var(--ink3);border:1px solid var(--rule2);border-radius:4px;padding:0 5px}
+.pset .f>label{display:flex;flex-direction:column;align-items:flex-start;gap:1px}.pset .f>label .auto{display:inline-block;white-space:nowrap}.pset .f>label>span{white-space:nowrap}
+.pset .rng{font-size:11.5px;color:var(--ink3);font-weight:500}
+.dhint{margin:0 0 4px;font-size:12px;color:var(--ink3);line-height:1.45}
+.dseg .dtool{gap:5px;margin:6px 0 0}.dseg .dtool .btn{min-height:30px;padding:0 9px;font-size:12px}
+.dseg .dsum{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--ink2)}
+.dsh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}.dsh b{font-size:13.5px;color:var(--ink)}
+.sg{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:5px 5px;padding:7px 0;border-top:1px dashed var(--rule);font-size:12.5px;color:var(--ink2)}
+.sg .in{width:auto!important;min-width:0;padding-right:6px}.sg .in input{font-size:13.5px;padding:0 4px}
+.sg select{grid-column:1/3}.sg .sgA-w{grid-column:3/6}
+.sg .sgi{grid-column:1/-1;min-width:0!important}
+.sg:first-child{border-top:0}
+.sg .sgn{font-weight:750;color:var(--ink);font-size:12px;white-space:nowrap}
+.sg .in{height:30px}
+.sg select{height:30px;border:1px solid var(--rule2);border-radius:7px;background:var(--field);color:var(--ink);font:600 13px inherit;font-family:inherit;padding:0 6px}
+.sg .sgi{font-size:12px;color:var(--ink3);flex:1;min-width:150px}
+.sg.ov .sgi{color:var(--bad)}
+.sg .sgX{border:0;background:none;color:var(--ink3);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.sg .sgX:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.sg .sgX:disabled{visibility:hidden}
+.sg [hidden]{display:none!important}
+.sg .sgA:disabled{color:var(--ink2);cursor:default}.sg .sgA-w:has(.sgA:disabled){background:color-mix(in srgb,var(--ink) 5%,transparent);border-style:dashed}
+.dt{max-height:460px}
+.dt td{padding:5px 10px}
+.dt td .in{width:112px;height:32px;margin-left:auto}
+.dt input[type=checkbox]{width:18px;height:18px;accent-color:var(--irp);cursor:pointer;vertical-align:middle}
+.dt tr.all td{background:var(--hl)}
+.dt tr.over td{background:color-mix(in srgb,var(--bad) 7%,transparent)}
+.dt .warn{color:var(--bad);font-weight:600}
+.dt td.c1{font-weight:650}
+.dsum{font-size:13.5px;color:var(--ink2);margin:10px 2px 0}
+.dsum b{color:var(--ink)}
+details{border-top:1px solid var(--rule);margin-top:30px;padding-top:6px}
+summary{cursor:pointer;font-weight:700;font-size:15px;padding:10px 0;list-style-position:inside}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 28px;font-size:13.5px;color:var(--ink2)}
+.notes h4{margin:6px 0 4px;font-size:13.5px;color:var(--ink)}
+.notes ul{margin:0;padding-left:16px}
+.notes li{margin:3px 0}
+.foot{font-size:12.5px;color:var(--ink3);margin-top:14px}
+@media(max-width:1100px){.cards{grid-template-columns:minmax(0,1fr)}}
+.row3{margin-top:22px;display:grid;gap:16px}
+.tabs{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.tabbar{display:flex;gap:2px;border-bottom:1px solid var(--rule);padding:0 8px;overflow-x:auto;flex:none}
+.tabbar button{font:650 13.5px inherit;font-family:inherit;border:0;background:none;color:var(--ink3);padding:8px 10px 7px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
+.tabbar button:hover{color:var(--ink)}
+.tabbar button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabbar button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.pane{padding:8px 10px;display:flex;flex-direction:column;min-height:0}
+.pane[hidden],.lg [hidden]{display:none!important}
+.psub{margin:0 0 6px;font-size:12.5px;color:var(--ink3);flex:none}
+.psub b{color:var(--ink);font-weight:650}
+.tabs .mx,.tabs .yt{border:0;border-radius:0;background:none}
+.tabs .mx table{min-width:420px}
+.pane>.mx,.pane>.psub{flex:none}
+@media(min-width:1200px) and (min-height:700px){
+body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.top{flex:none;padding:10px 18px}
+.wrap{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+aside{position:static;height:auto;overflow-y:auto}
+main{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden;padding:12px 16px}
+.blk{margin:0}
+.sum{flex:none;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
+.sum .a{padding:12px 18px}
+.sum h2{font-size:15.5px;margin:3px 0 6px}
+.sum .big{font-size:36px}
+.sum .cap{font-size:12.5px;margin-top:5px}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stats>div,.stats>div:nth-child(odd){border-bottom:0;border-right:1px solid var(--rule);padding:12px 14px;align-self:stretch}
+.stats>div:last-child{border-right:0}
+.stats b{font-size:18px}
+.hd{margin-bottom:6px}
+.tl{padding:6px 16px 2px}
+.lane{height:30px}
+.trk{height:22px}
+.lane.amt{height:20px;margin-top:-4px}
+.axis{height:18px}
+.row3{flex:1;min-height:0;margin:0;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}
+.cards{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px;min-height:0}
+.card{display:flex;flex-direction:column;min-height:0;padding:10px 14px}
+.card .hd{flex:none}
+.fig{flex:1;min-height:100px}
+.lg{flex:none;margin-top:4px}
+.tabs{padding:0}
+.pane{flex:1;overflow:auto}
+.pane .yt{flex:1;min-height:0;max-height:none}
+#p-mx,#p-nt{overflow:auto}
+}
+@media(min-width:1200px) and (max-width:1439px){.wrap{grid-template-columns:300px minmax(0,1fr)}.row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}.form{padding:2px 12px 14px}}
+@media(min-width:1200px) and (min-height:700px) and (max-height:859px){.sum .a{padding:9px 16px}.sum .big{font-size:30px}.sum h2{font-size:14.5px;margin:2px 0 4px}.stats>div,.stats>div:nth-child(odd){padding:8px 12px}.stats b{font-size:16px}.top{padding:7px 16px}main{gap:8px;padding:10px 14px}.lane{height:27px}.trk{height:20px}.tl{padding:4px 14px 0}.cmt{font-size:12px}.cmt .h{font-size:13.5px}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{border-right:0;border-top:1px solid var(--rule);order:2}main{order:1}.jump{display:inline-flex;align-items:center}}
+@media(max-width:640px){.sum{grid-template-columns:minmax(0,1fr)}.stats{border-left:0;border-top:1px solid var(--rule)}.lane{grid-template-columns:64px minmax(0,1fr)}.axis{margin-left:74px}.grid{left:74px}.top .chip{display:none}.fig{min-height:250px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="ttl"><h1>퇴직설계 시뮬레이터</h1><p>재취업 · 국민연금 개시 시점 · 퇴직연금 인출 방법에 따라 기대수명까지 남는 자산을 비교합니다</p></div>
+<div class="r"><button type="button" class="chip chipbtn" id="helpOpen" aria-haspopup="dialog" title="모든 항목 설명 보기"><span aria-hidden="true">ⓘ</span> 2026년 세법·보험료율 기준 추정치 · 설명서</button><a class="btn jump" href="#cond">조건 수정</a><button class="btn rbtn" type="button" id="repOpen" aria-haspopup="dialog" title="전체 내역 요약 보고서 보기 · 인쇄">📄 보고서</button><button class="btn" type="button" id="saveDef" title="지금 입력한 조건을 기본값으로 저장합니다">내 값으로 저장</button><button class="btn" type="button" id="reset">예시값으로</button><button class="btn ghost" type="button" id="factory" hidden title="처음 제공된 예시값으로 되돌리고 저장한 내 기본값을 지웁니다">처음 예시값</button></div>
+</header>
+<div class="wrap">
+<aside id="cond">
+<form id="f" class="form" autocomplete="off">
+<div class="gall"><button type="button" id="gOpen">모두 펴기</button><button type="button" id="gClose">모두 접기</button></div>
+<div class="grp"><h2>기본 정보</h2>
+<div class="f"><label for="birth">출생 연월</label><div class="pair"><div class="in y"><input id="birth" type="number" inputmode="numeric"><span>년</span></div><div class="in m"><input id="bm" type="number" min="1" max="12"><span>월</span></div></div></div>
+<div class="f"><label for="retAge">정년 퇴직 나이</label><div class="in"><input id="retAge" type="number"><span>세</span></div></div>
+<div class="f"><label for="life">기대수명</label><div class="in"><input id="life" type="number"><span>세</span></div></div>
+<div class="f"><label for="living">월 생활비 (현재 물가)</label><div class="in"><input id="living" type="number"><span>만원</span></div></div>
+<div class="f"><label for="asset">퇴직 시 금융자산</label><div class="in"><input id="asset" type="number"><span>만원</span></div></div>
+</div>
+<div class="grp"><h2>퇴직금 · 퇴직연금(IRP)</h2>
+<div class="f"><label for="sev">퇴직금 (세전)</label><div class="in"><input id="sev" type="number"><span>만원</span></div></div>
+<div class="f"><label for="svc">근속연수</label><div class="in"><input id="svc" type="number"><span>년</span></div></div>
+<div class="f"><label for="own">본인 세액공제분 + 수익</label><div class="in"><input id="own" type="number"><span>만원</span></div></div>
+<div class="f"><label for="irpY">연금 개시 연월</label><div class="pair"><div class="in y"><input id="irpY" type="number"><span>년</span></div><div class="in m"><input id="irpM" type="number" min="1" max="12"><span>월</span></div></div></div>
+<div class="f"><label for="irpEY">연금 종료 연월</label><div class="pair"><div class="in y"><input id="irpEY" type="number"><span>년</span></div><div class="in m"><input id="irpEM" type="number" min="1" max="12"><span>월</span></div></div></div>
+<div class="pset"><div class="psh"><b>연금 수령액</b><span>B·C 적용</span></div>
+<div class="f"><label for="b10">1~10년 월 수령액<small class="rng" id="p1rng"></small></label><div class="in"><input id="b10" type="number" min="0"><span>만원</span></div></div>
+<div class="f"><label for="b11"><span>11년~종료 월 수령액 <small class="auto">자동</small></span><small class="rng" id="p2rng"></small></label><div class="in"><input id="b11" type="text" disabled tabindex="-1"><span>만원</span></div></div>
+<p class="dhint" id="pHint"></p></div>
+<div hidden><input id="b10On" type="checkbox"><small id="b10Tag"></small><div id="bInfo"></div><input id="pre13" type="checkbox"><div id="rtInfo"></div><div id="dSegs"></div><button type="button" id="dSegAdd"></button><button type="button" id="dC"></button><button type="button" id="dB"></button><button type="button" id="dClr"></button><p id="dsum"></p><table id="dt"></table></div>
+</div>
+<div class="grp"><h2>국민연금</h2>
+<div class="f"><label for="npsJoinY">납입 시작 연월</label><div class="pair"><div class="in y"><input id="npsJoinY" type="number"><span>년</span></div><div class="in m"><input id="npsJoinM" type="number" min="1" max="12"><span>월</span></div></div></div>
+<div class="dv" id="joinInfo"></div>
+<div class="f"><label for="npsNorm">정상 수급개시 나이</label><div class="in"><input id="npsNorm" type="number"><span>세</span></div></div>
+<label class="sw">가입기간으로 월 예상액 자동 계산 <input id="npsAuto" type="checkbox"></label>
+<div class="f"><label for="npsB">본인 평균 월소득</label><div class="in"><input id="npsB" type="number"><span>만원</span></div></div>
+<div class="f"><label for="aval">A값 (가입자 평균소득)</label><div class="in"><input id="aval" type="number"><span>만원</span></div></div>
+<div class="f"><label for="nps">정상 개시 월 예상액</label><div class="in"><input id="nps" type="number"><span>만원</span></div></div>
+<div class="f"><label for="npsY">내가 정한 개시 연월</label><div class="pair"><div class="in y"><input id="npsY" type="number"><span>년</span></div><div class="in m"><input id="npsM" type="number" min="1" max="12"><span>월</span></div></div></div>
+<div class="dv" id="npsInfo"></div>
+<label class="sw">일하며 받을 때 재직자 감액 <input id="cut" type="checkbox"></label>
+</div>
+<div class="grp"><h2>재취업</h2>
+<label class="sw">정년 후 재취업 <input id="jobOn" type="checkbox"></label>
+<div class="f"><label for="jobFrom">기간 (시작 ~ 끝 전)</label><div class="pair"><div class="in m" style="width:70px"><input id="jobFrom" type="number"><span>세</span></div><div class="in m" style="width:70px"><input id="jobTo" type="number"><span>세</span></div></div></div>
+<div class="f"><label for="jobPay">월급 (세전, 현재가치)</label><div class="in"><input id="jobPay" type="number"><span>만원</span></div></div>
+</div>
+<div class="grp"><h2>기타 소득</h2>
+<label class="sw">기타 소득 반영 <input id="othOn" type="checkbox"></label>
+<div id="othList" class="olist"></div>
+<button type="button" class="btn sm oadd" id="othAdd">＋ 항목 추가</button>
+<div class="dv" id="othInfo"></div>
+</div>
+<div class="grp"><h2>세금 · 건강보험</h2>
+<label class="sw">직장 다니는 가족의 피부양자 가능 <input id="depOk" type="checkbox"></label>
+<div class="f"><label for="hiProp">지역가입 시 재산분 건보료 (월)</label><div class="in"><input id="hiProp" type="number" step="0.1"><span>만원</span></div></div>
+<div class="dv" id="hiInfo"></div>
+</div>
+<div class="grp"><h2>운용 · 전략 설정</h2>
+<div class="f"><label for="ret">연 운용수익률</label><div class="in"><input id="ret" type="number" step="0.1"><span>%</span></div></div>
+<div class="f"><label for="infl">연 물가상승률</label><div class="in"><input id="infl" type="number" step="0.1"><span>%</span></div></div>
+
+<div class="f"><label for="small">C 연차 쌓기 월 수령액</label><div class="in"><input id="small" type="number"><span>만원</span></div></div>
+<label class="sw">C 11년차에 잔액 한꺼번에 인출 <input id="cLump" type="checkbox"></label>
+<div class="dv" id="cInfo"></div>
+</div>
+<p class="foot">입력값은 이 브라우저에만 저장됩니다. 금액 단위는 만원입니다.</p>
+</form>
+</aside>
+<main>
+<div class="sum" id="sum"></div>
+
+<div class="blk"><div class="hd"><h3 id="tlT">생애 타임라인</h3><p>선택한 조합 기준 · 칸을 눌러 바꿀 수 있습니다</p></div>
+<div class="tl" id="tl"></div></div>
+
+<div class="row3"><div class="cards">
+<div class="card"><div class="hd"><h3 id="c1t">나이별 수입</h3><span class="livk" aria-hidden="true"><i></i><b id="livKT"></b></span><p class="hdr"><label class="sw mini">세금·건보 반영 <input id="netOn" type="checkbox"></label><span id="c1s">현재가치 · 연간</span></p></div>
+<div class="fig" id="f1"><svg id="s1" role="img" aria-label="나이별 수입 막대그래프"></svg><div class="tip" id="tip"></div></div>
+<div class="lg"><span><i style="background:var(--cW)"></i>근로소득</span><span><i style="background:var(--cN)"></i>국민연금</span><span><i style="background:var(--cI)"></i>퇴직연금 · 퇴직금</span><span><i style="background:var(--cO)"></i>기타 소득</span><span id="lgCut" hidden><i style="background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--bad) 55%,transparent) 0 2px,transparent 2px 4px);outline:1px dashed color-mix(in srgb,var(--bad) 60%,transparent)"></i>세금·건보 (빠지는 돈)</span><span><i style="background:none;border-top:2px dashed var(--liv);height:0;border-radius:0;width:14px;vertical-align:3px"></i><em id="livLg" style="font-style:normal">필요 생활비</em></span></div></div>
+</div>
+
+<div class="card tabs">
+<div class="tabbar" role="tablist"><button type="button" role="tab" data-p="p-mx" aria-selected="true">조합별 비교</button><button type="button" role="tab" data-p="p-fa" aria-selected="false">금융자산 추이</button><button type="button" role="tab" data-p="p-yt" aria-selected="false">연도별 현금흐름</button><button type="button" role="tab" data-p="p-nt" aria-selected="false">계산 가정</button></div>
+<div class="pane" id="p-mx" role="tabpanel"><div class="psrow"><p class="psub">기대수명 시점 순자산(현재가치) · 칸을 누르면 아래가 바뀝니다</p><button class="btn sm" type="button" id="whyOpen" aria-haspopup="dialog">추천·선택 설명</button></div>
+<div class="mx scroll"><table id="mx"></table></div><div class="cmt" id="npsCmt" aria-live="polite"></div></div>
+
+<div class="pane" id="p-fa" role="tabpanel" hidden><p class="psub">전략별 금융자산 추이 · <span id="c2s">현재가치</span> · 굵은 선이 선택한 전략</p>
+<div class="fig" id="f2"><svg id="s2" role="img" aria-label="전략별 금융자산 추이"></svg></div>
+<div class="lg"><span><i style="background:var(--cW)"></i>A 일시금</span><span><i style="background:var(--cN)"></i>B 기간맞춤</span><span><i style="background:var(--cI)"></i>C 연차쌓기</span></div></div>
+
+
+
+<div class="pane" id="p-yt" role="tabpanel" hidden><p class="psub"><b id="ytT">연도별 현금흐름</b> · 명목 금액 · <b>단위: 만원</b> · 금액 계 (월) = 세후 수입 ÷ 그해 개월 수 · 노란 줄은 퇴직연금 목돈 인출</p>
+<div class="yt"><table id="yt"></table></div></div>
+
+<div class="pane" id="p-nt" role="tabpanel" hidden>
+<div class="notes">
+<div><h4>퇴직연금(IRP)</h4><ul>
+<li>퇴직소득세는 2023년 이후 계산식(근속연수공제, 환산급여공제)으로 추정하고 지방세 10%를 더했습니다.</li>
+<li>지정한 개시 연월(만 55세·퇴직 이후)부터 받고, 개시한 해를 1년차(2013년 이전 가입은 6년차)로 셉니다. 개시 전에는 운용만 하고, 첫해 인출액은 남은 개월 수에 비례합니다.</li>
+<li>'직접 입력'을 켜고 '1~10년차 월 수령액'을 넣으면 B 기간 맞춤과 C 연차 쌓기 모두 1~10년차에 그 금액(명목)을 매달 받습니다. B는 11년차부터는 남은 잔액 ÷ 종료까지 남은 개월 수로 자동 계산합니다. 스위치를 끄면 1년차부터 자동 계산하고, 칸에는 자동 계산한 첫해 월액이 표시됩니다.</li>
+<li>퇴직연금은 개시 연월부터 종료 연월까지 받습니다. B 기간 맞춤은 해마다 '잔액 ÷ 남은 개월 수'로 월 수령액을 다시 정해 종료 연월에 잔액이 0이 되도록 하고, C·D도 종료 연도에는 남은 잔액을 모두 인출합니다.</li>
+<li>C 연차 쌓기는 1~10년차에 정한 소액만 받고, 옵션에 따라 11년차에 잔액을 모두 찾거나(이후 수령 없음) 11년차부터 종료 연월까지 나눠 받습니다. 한꺼번에 찾으면 세액공제분·운용수익이 연 1,500만 원을 넘어 16.5%가 붙을 수 있습니다.</li>
+<li>D 직접 지정은 표에 넣은 월 수령액 × 그해 받는 개월 수를 인출합니다(잔액보다 많으면 잔액까지). 전액에 체크한 해는 잔액을 모두 인출하고, 종료 연월에는 남은 잔액을 모두 인출합니다. 종료가 기대수명 뒤라면 그 뒤 수령분은 참고로만 보여 주고, 순자산에는 기대수명 시점 IRP 잔액을 세후(퇴직소득세 감면 또는 연금소득세 적용)로 더합니다.</li>
+<li>1~10년차 한도 = 연초 평가액 ÷ (11 − 연차) × 120%. 한도 안은 퇴직소득세 70%, 11년차부터 60%, 한도 초과분은 100%.</li>
+<li>인출 순서는 퇴직금 원금 → 세액공제분·운용수익. 세액공제분은 연 1,500만 원 이하이면 5.5/4.4/3.3%, 넘으면 16.5% 분리과세.</li>
+</ul></div>
+<div><h4>국민연금</h4><ul>
+<li>납입 기간은 납입 시작부터 만 60세(또는 정년 중 이른 때)까지로 보고, 2002년 이후 납입 개월 비율만큼 과세합니다. 가입 10년 미만이면 연금이 없습니다.</li>
+<li>개시는 월 단위입니다. 정상 개시는 생일 다음 달부터, 조기는 1개월당 0.5% 감액, 연기는 0.6% 증액(최대 5년). 연금액은 물가만큼 오릅니다.</li>
+<li>조기수령 중 월급이 A값을 넘으면 지급정지, 정상 개시 후 60개월은 초과소득 구간별 감액(연금의 절반 한도). 2026년 6월부터는 A값 초과분이 월 200만 원 미만이면 감액하지 않는 개정 내용을 반영했습니다. 재취업 기간은 시작·끝 나이의 생일 달 다음 달 기준으로 월 단위로 셉니다.</li>
+<li>자동 계산 월액 = 소득대체율 상수 × (A값 + 본인 평균소득) × 가입기간 계수 ÷ 12. 상수는 가입 연도별로 1998년까지 2.4, 2007년까지 1.8, 2008년 1.5에서 매년 0.015씩 낮아져 2025년 1.245, 2026년부터 1.29(소득대체율 43%)로 계산합니다. 가입기간 계수는 20년이면 1, 1년 늘 때마다 +0.05, 10~20년은 0.5~1입니다. 부양가족연금과 크레딧은 빠져 있고, 본인 평균소득은 과거 소득을 현재가치로 환산한 값(상한 637만원)을 넣습니다.</li>
+<li>출생연도별 법정 개시 나이: 1961~64년생 63세, 1965~68년생 64세, 1969년생 이후 65세.</li>
+</ul></div>
+<div><h4>세금 · 생활비</h4><ul>
+<li>기타 소득(임대료·개인연금·배당 등)은 세후 금액으로 입력받아 세금 계산 없이 수입에 더합니다. '물가 상승만큼 함께 오름'을 끄면 받기 시작할 때 금액으로 고정되어 실질 가치가 줄어듭니다. 기간은 만 나이 기준으로, 시작 나이 생일 다음 달부터 끝 나이의 다음 생일 달까지 월 단위로 셉니다. 정년 퇴직하는 해 안이라면 퇴직 전에 받는 금액도 금융자산에 더합니다.</li>
+<li>근로소득과 국민연금은 합산해 종합소득세를 간이 추정합니다(근로·연금소득공제, 본인 기본공제, 근로소득세액공제, 표준세액공제 13만 원, 지방세 10% 반영). 부양가족·보험료 등 다른 공제는 빠져 있어 실제보다 조금 높게 나올 수 있습니다.</li>
+<li>화면의 나이는 그해 대부분(7개월 이상) 기간의 만 나이입니다. 7~12월생은 그해 연도 − 출생연도 − 1세로 표시되고, 기대수명도 그 기준으로 그 나이가 되는 해 말까지 계산합니다.</li>
+<li>생애 타임라인과 연도별 현금흐름 표는 기대수명 뒤 3년을 더 보여 주고, 그 기간 국민연금은 배우자 유족연금(가입 20년 이상 기준 60%)으로 표시합니다. 순자산·표·차트는 기대수명까지만 계산합니다.</li>
+<li>퇴직은 정년 나이가 되는 해의 생일 달 말로 봅니다. 퇴직하는 해는 퇴직 다음 달부터의 개월 수만큼만 생활비·운용수익·기타 소득을 계산하고, 그 전 달까지의 월급과 비용은 '퇴직 시 금융자산'에 이미 반영된 것으로 봅니다.</li>
+<li>남는 돈은 수익률로 굴리되 수익의 15.4%를 이자소득세로 뺍니다. 한 해 동안 들어오고 나가는 돈은 연중에 고르게 생긴다고 보고 그 절반에만 수익을 붙입니다. 부족하면 같은 이율로 빌린 것으로 봅니다.</li>
+<li>건강보험료율 7.19%, 장기요양 = 건보료의 13.14%, 고용보험 0.9%(2026년 기준, 이후 동일 가정). 만 60세 이후라 국민연금 보험료는 없다고 봅니다.</li>
+<li>직장가입(재취업 중): 월급의 3.595%와 장기요양, 65세 전이면 고용보험 0.9%를 냅니다. 월급 외 소득(국민연금 50%, 1,000만 원 넘는 금융소득, 건보료 부과 기타 소득)이 연 2,000만 원을 넘으면 넘는 부분에 소득월액 보험료를 더합니다.</li>
+<li>피부양자: '피부양자 가능'을 켜고, 국민연금 + 금융소득(1,000만 원 초과 시 전액)이 연 2,000만 원 이하이며 사업·임대소득이 없으면 보험료 0원. 재산 요건(과표 5.4억 원 등)은 반영하지 않았습니다.</li>
+<li>지역가입: (국민연금 × 50% + 1,000만 원 넘는 금융소득 + 건보료 부과 기타 소득) × 7.19%와 장기요양, 여기에 입력한 재산분을 더합니다. 퇴직연금(IRP) 수령액은 현재 건보료 부과 대상이 아닙니다. 재산분은 공단 모의계산기 금액을 넣으면 됩니다. 퇴직 후 36개월 임의계속가입은 반영하지 않았습니다.</li>
+<li>금융소득은 연초 금융자산 × 수익률로 추정합니다. 2,000만 원 초과분 금융소득 종합과세는 반영하지 않았습니다.</li>
+<li>세법은 바뀔 수 있습니다. 결정 전에 금융사, 국민연금공단(1355), 국세청(126)에서 확인하세요.</li>
+</ul></div>
+</div></div>
+</div></div>
+</main>
+<dialog class="help" id="help" aria-labelledby="helpT"><div class="hhd"><b id="helpT">퇴직설계 시뮬레이터 설명서</b><span>모든 입력 항목과 결과 화면 설명 · Esc로 닫기</span><button type="button" class="popx" id="helpX" aria-label="설명서 닫기">×</button></div><div class="hbody"><nav class="hnav" aria-label="설명서 목차"><a href="#h-start">시작하기</a><a href="#h-basic">기본 정보</a><a href="#h-irp">퇴직금 · IRP</a><a href="#h-nps">국민연금</a><a href="#h-job">재취업</a><a href="#h-oth">기타 소득</a><a href="#h-hi">세금 · 건강보험</a><a href="#h-run">운용 · 전략 설정</a><a href="#h-strat">인출 전략 A~D</a><a href="#h-screen">결과 화면 보는 법</a><a href="#h-calc">계산 방식 · 가정</a><a href="#h-warn">꼭 알아 두세요</a></nav><div class="hmain" id="helpMain"><section id="h-start"><h3>시작하기</h3><p class="lead">왼쪽에서 조건을 넣으면 오른쪽 결과가 바로 다시 계산됩니다. 금액은 모두 <b>만원</b> 단위이고, 입력값은 이 브라우저에만 저장됩니다.</p><dl><dt>계산하는 것</dt><dd>퇴직 후 <b>퇴직연금(IRP) 인출 방식 A~D</b>와 <b>국민연금 개시 시점</b>(조기·정상·연기·내가 정한 시점)을 모두 조합해, 기대수명 시점에 남는 순자산을 비교합니다.</dd><dt>순자산</dt><dd>금융자산(남은 돈을 굴린 결과)에 기대수명 시점 IRP 잔액을 세후로 더한 금액입니다. 물가를 빼고 <b>오늘 돈 가치(현재가치)</b>로 보여 줍니다.</dd><dt>현재가치 · 명목</dt><dd>현재가치는 물가상승률만큼 할인해 오늘 기준으로 바꾼 금액, 명목은 그해 실제로 오가는 금액입니다. 차트·순자산은 현재가치, 연도별 현금흐름 표와 세금 합계는 명목입니다.</dd><dt>나이 표시</dt><dd>화면의 나이는 그해 대부분(7개월 이상)의 <b>만 나이</b>입니다. 7~12월생은 연도 − 출생연도 − 1세로 표시됩니다.</dd><dt>상단 버튼</dt><dd><b>내 값으로 저장</b>: 지금 조건을 내 기본값으로 저장 · <b>예시값으로 / 내 기본값 불러오기</b>: 저장된 기본값(없으면 예시값)으로 되돌림 · <b>처음 예시값</b>(저장값이 있을 때 표시): 두 번 누르면 저장값을 지우고 처음 예시값으로 돌아갑니다.</dd></dl></section><section id="h-basic"><h3>기본 정보</h3><p class="lead">퇴직 시점과 생활 수준을 정하는 항목입니다.</p><dl><dt>출생 연월</dt><dd>나이·국민연금 개시 시점·IRP 연차 계산의 기준입니다. 생일 달을 기준으로 월 단위로 계산합니다.</dd><dt>정년 퇴직 나이</dt><dd>이 나이가 되는 해의 생일 달 말에 퇴직한다고 봅니다. 퇴직 다음 달부터 생활비·운용수익을 계산합니다.</dd><dt>기대수명</dt><dd>이 나이가 끝나는 해까지 계산하고, 그 시점 순자산으로 조합을 비교합니다. 타임라인·현금흐름 표·수입 차트는 참고로 3년을 더 보여 줍니다.</dd><dt>월 생활비 (현재 물가)</dt><dd>오늘 물가 기준 한 달 생활비입니다. 해마다 물가상승률만큼 늘어납니다. 수입 차트의 흰 점선이 이 금액입니다.</dd><dt>퇴직 시 금융자산</dt><dd>퇴직 시점에 가진 예금·투자 등 금융자산입니다. 퇴직금·IRP는 따로 넣으므로 빼고 입력합니다.</dd></dl></section><section id="h-irp"><h3>퇴직금 · 퇴직연금(IRP)</h3><p class="lead">퇴직금을 연금으로 나눠 받으면 퇴직소득세가 줄어듭니다(1~10년차 30%, 11년차부터 40% 감면).</p><dl><dt>퇴직금 (세전)</dt><dd>IRP로 받을 퇴직금 원금입니다. 일시금(A)이면 퇴직소득세를 100% 냅니다.</dd><dt>근속연수</dt><dd>퇴직소득세의 근속연수공제에 쓰입니다. 길수록 세금이 줄어듭니다.</dd><dt>본인 세액공제분 + 수익</dt><dd>IRP에 본인이 넣고 세액공제를 받은 돈과 운용수익입니다. 연금으로 받으면 연금소득세 3.3~5.5%, 연 1,500만원을 넘으면 16.5% 분리과세입니다.</dd><dt>연금 개시 연월</dt><dd>만 55세 이후이면서 퇴직 이후여야 합니다. 개시한 해가 1년차(2013년 3월 이전 가입이면 6년차)입니다.</dd><dt>연금 종료 연월</dt><dd>이때 남은 잔액을 모두 받습니다. 기대수명 뒤 3년까지 넣을 수 있고, 기대수명 뒤 수령분은 참고로 표시합니다.</dd><dt>1~10년차 월 수령액 직접 입력</dt><dd>켜면 B 기간 맞춤과 C 연차 쌓기 모두 1~10년차에 입력한 금액을 매달 받습니다. 끄면 B는 잔액 ÷ 남은 개월로 자동 계산합니다.</dd><dt>11년차~ 월 수령액 (자동)</dt><dd>11년차부터 잔액 ÷ 종료까지 남은 개월로 자동 계산한 금액입니다(B 기준).</dd><dt>2013년 3월 이전 가입</dt><dd>켜면 연차가 6년차부터 시작해 감면 40% 구간(11년차)에 더 빨리 들어갑니다.</dd><dt>안내 문구</dt><dd>수령 기간, 퇴직소득세 추정액, 11년차가 되는 시점 등을 보여 줍니다.</dd></dl></section><section id="h-nps"><h3>국민연금</h3><p class="lead">개시를 앞당기면 1개월에 0.5% 줄고, 늦추면 0.6% 늘어납니다(최대 5년).</p><dl><dt>납입 시작 연월</dt><dd>가입기간 계산에 씁니다. 만 60세(또는 퇴직 중 이른 때)까지 납입한 것으로 봅니다. 10년 미만이면 연금이 없습니다.</dd><dt>정상 수급개시 나이</dt><dd>출생연도별 법정 나이(1965~68년생 64세, 1969년생 이후 65세 등)를 넣습니다.</dd><dt>가입기간으로 월 예상액 자동 계산</dt><dd>켜면 본인 평균 월소득과 A값으로 월 예상액을 계산합니다. 끄면 "정상 개시 월 예상액"에 직접 넣습니다(국민연금공단 예상액 조회값 권장).</dd><dt>본인 평균 월소득 · A값</dt><dd>자동 계산에 쓰는 값입니다. 평균소득은 상한 637만원까지 반영합니다. A값은 전체 가입자 평균소득입니다.</dd><dt>내가 정한 개시 연월</dt><dd>비교 보드에 "내 선택" 열로 추가되고, 바꾸면 타임라인과 차트가 그 시점으로 바뀝니다. 가능한 범위(퇴직 이후 조기 ~ 연기 5년) 밖이면 맞춰 줍니다.</dd><dt>일하며 받을 때 재직자 감액</dt><dd>재취업 중 월급이 A값을 넘으면 조기수령은 지급정지, 정상 개시 후 5년은 초과액 구간별 감액을 반영합니다. 2026년 6월부터는 초과분이 월 200만원 미만이면 감액하지 않습니다.</dd><dt>유족연금</dt><dd>기대수명 뒤 3년은 배우자가 유족연금(가입 20년 이상 기준 60%)을 받는다고 보고 타임라인·표·차트에 참고로 표시합니다. 순자산에는 넣지 않습니다.</dd></dl></section><section id="h-job"><h3>재취업</h3><p class="lead">정년 뒤 다시 일하는 기간과 월급입니다.</p><dl><dt>정년 후 재취업</dt><dd>켜면 아래 기간 동안 월급을 수입에 넣습니다. 요약의 "재취업 효과"는 켰을 때와 껐을 때의 순자산 차이입니다.</dd><dt>기간 (시작 ~ 끝 전)</dt><dd>만 나이 기준, 시작 나이 생일 다음 달부터 끝 나이 생일 달까지입니다.</dd><dt>월급 (세전, 현재가치)</dt><dd>오늘 물가 기준 세전 월급입니다. 근로소득세와 건강보험·장기요양·고용보험(65세 전)을 뺍니다.</dd></dl></section><section id="h-oth"><h3>기타 소득</h3><p class="lead">임대료·개인연금·배당처럼 매달 들어오는 돈입니다.</p><dl><dt>기타 소득 반영</dt><dd>켜면 아래 항목들을 모두 수입에 더합니다.</dd><dt>항목 추가 · 삭제</dt><dd><b>＋ 항목 추가</b>로 임대료·개인연금·배당 등을 따로 넣습니다. 항목 이름은 눌러서 바꾸고, ×로 지웁니다. 항목마다 금액·기간·물가 연동·건보료 부과를 따로 정합니다.</dd><dt>월 수령액 (세후, 현재가치)</dt><dd>세금을 뗀 뒤 받는 금액으로 넣습니다(따로 세금 계산을 하지 않습니다).</dd><dt>기간 (시작 ~ 끝, 포함)</dt><dd>만 나이 기준입니다. 퇴직하는 해 안이라면 퇴직 전에 받는 금액도 금융자산에 더합니다.</dd><dt>물가 상승만큼 함께 오름</dt><dd>끄면 받기 시작할 때 금액으로 고정되어 실질 가치가 줄어듭니다.</dd><dt>건보료 부과 소득</dt><dd>임대·사업소득처럼 건강보험료가 붙는 소득이면 켭니다. 켜면 피부양자가 될 수 없습니다.</dd></dl></section><section id="h-hi"><h3>세금 · 건강보험</h3><p class="lead">세금과 건강보험료는 해마다 소득에 맞춰 추정합니다.</p><dl><dt>피부양자 가능</dt><dd>직장 다니는 가족이 있으면 켭니다. 국민연금 + 금융소득이 연 2,000만원 이하이고 사업·임대소득이 없으면 보험료 0원입니다.</dd><dt>지역가입 시 재산분 건보료</dt><dd>지역가입자가 되면 소득분에 더해 집·자동차 등 재산에 붙는 월 보험료입니다. 건강보험공단 모의계산 값을 넣으면 정확해집니다.</dd><dt>세금</dt><dd>퇴직소득세(IRP), 연금소득세, 근로·국민연금 종합소득세(간이), 금융소득 15.4%를 계산합니다.</dd><dt>안내 문구</dt><dd>선택한 조합에서 직장·피부양·지역 가입 기간과 지역가입 첫해 보험료를 보여 줍니다.</dd></dl></section><section id="h-run"><h3>운용 · 전략 설정</h3><p class="lead">모든 조합에 공통으로 쓰는 가정과 C 전략 설정입니다.</p><dl><dt>연 운용수익률</dt><dd>남는 돈과 IRP 잔액을 굴리는 수익률입니다. 금융자산 수익에는 15.4%를 세금으로 뺍니다.</dd><dt>연 물가상승률</dt><dd>생활비·연금·월급이 해마다 오르는 비율이고, 현재가치로 바꿀 때도 씁니다.</dd><dt>C 연차 쌓기 월 수령액</dt><dd>C 전략에서 1~10년차에 받는 소액입니다(직접 입력을 켜면 그 금액을 씁니다).</dd><dt>C 11년차에 잔액 한꺼번에 인출</dt><dd>켜면 11년차에 잔액을 모두 찾고 이후 수령이 없습니다. 끄면 11년차부터 종료까지 나눠 받습니다.</dd></dl></section><section id="h-strat"><h3>퇴직연금 인출 전략 A~D</h3><p class="lead">비교 보드의 각 줄입니다.</p><dl><dt>A 퇴직 시 일시금</dt><dd>퇴직할 때 퇴직금·IRP를 한 번에 받습니다. 퇴직소득세를 감면 없이 냅니다.</dd><dt>B 기간 맞춤 연금</dt><dd>개시~종료 기간에 맞춰 해마다 잔액 ÷ 남은 개월로 나눠 받아 종료 때 잔액이 0이 되게 합니다.</dd><dt>C 연차 쌓기</dt><dd>1~10년차에는 소액만 받아 연차를 쌓고, 감면이 커지는 11년차부터 크게 받습니다.</dd><dt>D 구간 지정</dt><dd>왼쪽 퇴직금·IRP 그룹의 "연금 수령 구간"에서 구간을 나눠 월 수령액이나 잔액 전부 인출을 직접 정합니다.</dd><dt>연금수령 한도</dt><dd>1~10년차에는 한도(연초 잔액 ÷ (11 − 연차) × 120%)를 넘는 금액에 감면이 없습니다. 넘으면 빨간색으로 알려 줍니다.</dd></dl></section><section id="h-screen"><h3>결과 화면 보는 법</h3><p class="lead">오른쪽 화면의 각 영역입니다.</p><dl><dt>추천 자산 운영 방안</dt><dd>순자산이 가장 큰 조합입니다. 옆 칸에 내 개시 시점 최적, 재취업 효과, 평생 세금·건보료(명목 합계), 생활비가 모자라기 시작하는 나이를 보여 줍니다.</dd><dt>생애 타임라인</dt><dd>선택한 조합의 재취업·퇴직연금·국민연금·기타 소득 기간을 막대로 보여 줍니다. "연 수령액" 줄은 그해 IRP 인출액, 핀은 목돈 인출입니다. 점선 뒤 어두운 칸은 기대수명 뒤 3년입니다.</dd><dt>나이별 수입</dt><dd>해마다 들어오는 돈을 종류별로 쌓은 막대입니다. 막대 아래 숫자는 월 금액입니다. "세금·건보 반영"을 켜면 빠지는 돈을 빗금으로 표시하고 세후로 보여 줍니다. 흰 점선은 필요 생활비입니다.</dd><dt>금융자산 추이</dt><dd>국민연금 개시 시점이 같을 때 A~D 전략별로 금융자산이 어떻게 변하는지 비교합니다. 굵은 선이 선택한 전략입니다.</dd><dt>조합별 비교</dt><dd>A~D × 국민연금 개시 시점의 순자산 표입니다. <b style="color:var(--pick)">★ 추천</b>은 가장 유리한 칸, 하늘색으로 깜빡이는 칸은 선택한 칸입니다. 칸을 누르면 타임라인·차트·표가 그 조합으로 바뀝니다. 아래 노란 코멘트는 기대수명 기준 국민연금 조기·정상·연기 비교입니다.</dd><dt>추천·선택 설명</dt><dd>추천 조합과 선택한 조합이 왜 다른지 비교해 주는 창입니다. 창은 끌어서 옮길 수 있습니다.</dd><dt>연금 수령 구간</dt><dd>구간마다 시작·끝 연도와 수령 방식을 정합니다. 월 금액은 직접 입력, 자동은 해마다 잔액 ÷ 종료까지 남은 개월로 계산, 잔액 전부는 그해 남은 잔액을 모두 인출합니다. 구간마다 연차·감면율이 표시되고, 6~10년차에 한도를 넘으면 빨간색으로 알려 줍니다. "+ 구간 추가"는 마지막 구간을 반으로 나누고, "C처럼/B처럼"으로 시작점을 만들 수 있습니다.</dd><dt>연도별 현금흐름</dt><dd>선택한 조합의 해마다 수입·세금·건보료·생활비·금융자산·IRP 잔액을 명목 금액으로 보여 줍니다. 노란 줄은 목돈 인출, 흐린 줄은 기대수명 뒤 참고 기간입니다.</dd></dl></section><section id="h-calc"><h3>계산 방식 · 가정</h3><p class="lead">"계산 가정" 탭과 같은 내용입니다.</p><div id="helpNotes"></div></section><section id="h-warn"><h3>꼭 알아 두세요</h3><p class="warn">이 시뮬레이터는 2026년 세법·보험료율을 바탕으로 한 <b>추정치</b>입니다. 부양가족 공제, 재산 요건, 법 개정, 실제 운용 성과 등에 따라 결과가 달라질 수 있습니다. 실제 수령액과 세금은 국민연금공단·금융회사·세무 전문가에게 확인하세요.</p></section></div></div></dialog>
+
+</div>
+<div class="pop" id="pop" role="dialog" aria-labelledby="popT" hidden><div class="pophd" id="pophd"><b id="popT">추천 · 선택 조합 설명</b><span class="pophint">제목줄을 끌어 옮길 수 있습니다</span><button type="button" class="popx" id="popX" aria-label="닫기">×</button></div><div class="why" id="why"></div></div>
+<dialog class="rep" id="rep" aria-labelledby="repT"><div class="rtool"><b id="repT">퇴직설계 보고서</b><span>지금 입력한 조건과 선택한 조합 기준으로 만든 요약입니다 · 위 막대를 끌어 옮길 수 있습니다</span><button type="button" class="btn" id="repPrint">🖨 인쇄 · PDF로 저장</button><button type="button" class="popx" id="repX" aria-label="보고서 닫기">×</button></div><div class="rbody"><div class="rpaper" id="repBody"></div></div></dialog>
+<div id="printArea" aria-hidden="true"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={birth:1967,bm:6,retAge:60,life:90,living:250,asset:15000,sev:25000,svc:30,own:3000,irpY:2027,irpM:7,npsNorm:64,npsY:2031,npsM:7,nps:150,npsJoinY:1993,npsJoinM:3,aval:309,npsB:400,npsAuto:true,jobFrom:60,jobTo:65,jobPay:250,ret:3.5,infl:2,irpEY:2046,irpEM:12,small:1,hiProp:0,b10:0,cLump:true,pre13:true,cut:true,jobOn:true,othOn:false,depOk:true,b10On:false};
+DEF.oth=[{nm:'기타 소득 1',pay:100,from:60,to:90,inf:true,hi:false}];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NUM=Object.keys(DEF).filter(k=>typeof DEF[k]==='number'),CHK=Object.keys(DEF).filter(k=>typeof DEF[k]==='boolean');
+const KEY='retire-sim-v1';
+const NOW=new Date().getFullYear();
+const STRAT={A:'퇴직 시 일시금',B:'기간 맞춤 연금',C:'연차 쌓기 → 11년차 일시 인출',D:'구간별 직접 지정'};
+const SUBS={A:'퇴직소득세 100%',B:'개시~종료 기간에 나눠 수령',C:'소액 수령 후 감면 40% 구간에 인출',D:'왼쪽 연금 수령 구간에서 구간별 월 수령액 지정'};
+const SHORT={A:'A 일시금',B:'B 기간맞춤',C:'C 연차쌓기',D:'D 구간지정'};
+const ST=['A','B','C'];
+let sel=null;
+const DKEY='retire-sim-d1';let CUST={m:{},all:{}};
+try{const c=JSON.parse(localStorage.getItem(DKEY)||'null');if(c&&c.m&&c.all)CUST=c}catch(e){}
+let DINIT=!Object.keys(CUST.m).length&&!Object.keys(CUST.all).length,DSIG=null;
+function saveD(){try{localStorage.setItem(DKEY,JSON.stringify(CUST))}catch(e){}}
+const UKEY='retire-sim-mydef';
+function myDef(){try{const u=JSON.parse(localStorage.getItem(UKEY)||'null');return u&&typeof u==='object'?u:null}catch(e){return null}}
+function load(){let s={};try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}const p={...DEF,...(myDef()||{}),...s};NUM.forEach(k=>$(k).value=p[k]);CHK.forEach(k=>$(k).checked=!!p[k]);
+  let o=s.oth||(myDef()||{}).oth;if(!Array.isArray(o))o=('othPay' in s)?[{nm:'기타 소득 1',pay:s.othPay,from:s.othFrom??60,to:s.othTo??90,inf:s.othInf??true,hi:s.othHi??false}]:DEF.oth;renderOth(o)}
+function oiHTML(o,i){return`<div class="oi"><div class="oih"><span class="no">${i+1}</span><input class="oi-nm" type="text" maxlength="20" value="${esc(o.nm||'')}" placeholder="항목 이름 (예: 임대료)" aria-label="${i+1}번 기타 소득 이름"><button type="button" class="oi-x" aria-label="${i+1}번 항목 삭제" title="항목 삭제">×</button></div>`+
+  `<div class="f"><label>월 수령액 (세후, 현재가치)</label><div class="in"><input class="oi-pay" type="number" min="0" value="${+o.pay||0}"><span>만원</span></div></div>`+
+  `<div class="f"><label>기간 (시작 ~ 끝, 포함)</label><div class="pair"><div class="in m" style="width:70px"><input class="oi-from" type="number" value="${o.from??60}"><span>세</span></div><div class="in m" style="width:70px"><input class="oi-to" type="number" value="${o.to??90}"><span>세</span></div></div></div>`+
+  `<div class="oic"><label><input class="oi-inf" type="checkbox"${o.inf!==false?' checked':''}> 물가 연동</label><label><input class="oi-hi" type="checkbox"${o.hi?' checked':''}> 건보료 부과 (임대·사업)</label></div></div>`}
+function renderOth(L){$('othList').innerHTML=L.map(oiHTML).join('')}
+function readOth(){return[...document.querySelectorAll('#othList .oi')].map((r,i)=>{const q=c=>r.querySelector(c),n=(c,d)=>{const v=parseFloat(q(c).value);return isFinite(v)?v:d};return{nm:q('.oi-nm').value.trim()||`기타 소득 ${i+1}`,pay:Math.max(0,n('.oi-pay',0)),from:Math.round(n('.oi-from',60)),to:Math.round(n('.oi-to',90)),inf:q('.oi-inf').checked,hi:q('.oi-hi').checked}})}
+function save(p){try{localStorage.setItem(KEY,JSON.stringify(p))}catch(e){}}
+function read(){const p={};NUM.forEach(k=>{const v=parseFloat($(k).value);p[k]=isFinite(v)?v:DEF[k]});CHK.forEach(k=>p[k]=$(k).checked);p.oth=readOth();return p}
+
+function prog(b){const T=[[14e6,.06,0],[50e6,.15,1.26e6],[88e6,.24,5.76e6],[150e6,.35,15.44e6],[300e6,.38,19.94e6],[500e6,.40,25.94e6],[1e9,.42,35.94e6],[Infinity,.45,65.94e6]];if(b<=0)return 0;for(const[c,r,d]of T)if(b<=c)return b*r-d}
+function retireTax(S,n){if(S<=0)return 0;n=Math.max(1,Math.round(n));const d=n<=5?1e6*n:n<=10?5e6+2e6*(n-5):n<=20?15e6+2.5e6*(n-10):40e6+3e6*(n-20);const cv=Math.max(0,S-d)*12/n;const cd=cv<=8e6?cv:cv<=7e7?8e6+(cv-8e6)*.6:cv<=1e8?4.52e7+(cv-7e7)*.55:cv<=3e8?6.17e7+(cv-1e8)*.45:1.517e8+(cv-3e8)*.35;return prog(Math.max(0,cv-cd))*n/12*1.1}
+function wageDed(w){return w<=5e6?w*.7:w<=15e6?3.5e6+(w-5e6)*.4:w<=45e6?7.5e6+(w-15e6)*.15:w<=1e8?12e6+(w-45e6)*.05:Math.min(20e6,14.75e6+(w-1e8)*.02)}
+function penDed(p){return Math.min(9e6,p<=3.5e6?p:p<=7e6?3.5e6+(p-3.5e6)*.4:p<=14e6?4.9e6+(p-7e6)*.2:6.3e6+(p-14e6)*.1)}
+function genTax(w,pp){const wi=w>0?w-wageDed(w):0,pi=pp>0?pp-penDed(pp):0;const t=prog(Math.max(0,wi+pi-1.5e6));if(t<=0)return 0;let cr=0;if(w>0){const tw=t*wi/(wi+pi||1);cr=Math.min(w<=33e6?74e4:66e4,tw<=1.3e6?tw*.55:71.5e4+(tw-1.3e6)*.3)+13e4}else cr=Math.min(t,13e4);return Math.max(0,t-cr)*1.1}
+function normAge(b){return b<=1952?60:b<=1956?61:b<=1960?62:b<=1964?63:b<=1968?64:65}
+function npsCalc(j0,j1,A,B){const n=j1-j0;if(n<120)return 0;let c=0;for(let i=j0;i<j1;i++){const y=Math.floor(i/12);c+=y<=1998?2.4:y<=2007?1.8:y<=2025?1.5-.015*(y-2008):1.29}const Y=n/12,f=Y<20?.5+.05*(Y-10):1+.05*(Y-20);return c/n*(A+Math.min(B,637))*f/12}
+function npsCut(e){const M=1e4;if(e<=0)return 0;if(e<=100*M)return e*.05;if(e<=200*M)return 5*M+(e-100*M)*.1;if(e<=300*M)return 15*M+(e-200*M)*.15;if(e<=400*M)return 30*M+(e-300*M)*.2;return 50*M+(e-400*M)*.25}
+
+const HI=.0719,LTC=.1314,EMP=.009;
+function sim(p,st,sh,jobOn){
+  const M=1e4,na=p.npsNorm,normIdx=(p.birth+na)*12+p.bm,startIdx=normIdx+sh,start=na*12+sh,adj=sh<0?1+.005*sh:1+.006*sh,ret=p.ret/100,inf=p.infl/100;
+  const rt=retireTax(p.sev*M,p.svc),rRate=p.sev>0?rt/(p.sev*M):0;
+  const retIdx=(p.birth+p.retAge)*12+p.bm,js=(p.birth+p.jobFrom)*12+p.bm,je=(p.birth+p.jobTo)*12+p.bm,CUTFREE=2026*12+5,OI=p.othOn?(p.oth||[]).filter(o=>o.pay>0&&o.to>=o.from).map(o=>({...o,oS:Math.max((p.birth+p.retAge)*12,(p.birth+o.from)*12+p.bm),oE:(p.birth+o.to+1)*12+p.bm})):[];
+  let lb={rb:0,ob:0,k10:true,pr:.033},rb=p.sev*M,ob=p.own*M,pot=p.asset*M,taxSum=0,insSum=0,short=null,lump=0;
+  const rows=[];
+  if(st==='A'){const t=rb*rRate+ob*.165;lump=rb+ob;taxSum+=t;rows.lumpTax=t;rb=0;ob=0}
+  const LE=p.life+(p.bm>6?1:0);
+  for(let age=p.retAge;age<=LE+3;age++){
+    const sv=age>LE,pot0=pot,y=p.birth+age,i=age-p.retAge,on=y>=p.irpY&&y<=p.irpEY,k=(p.pre13?6:1)+(y-p.irpY),s0=p.irpY*12+p.irpM-1,e0=p.irpEY*12+p.irpEM-1,f0=Math.max(s0,y*12),mo=Math.max(0,Math.min(e0,y*12+11)-f0+1),remM=Math.max(1,e0-f0+1),isEnd=y===p.irpEY,f=(1+inf)**(y-NOW);
+    const y0=y*12,am=Math.max(0,Math.min(12,y0+12-Math.max(retIdx,y0))),fr=am/12;
+    let oth=0,othH=0;for(const o of OI){const om=Math.max(0,Math.min(o.oE,y0+12)-Math.max(o.oS,y0));if(om>0){const v=o.pay*M*om*(o.inf?f:(1+inf)**(Math.floor(o.oS/12)-NOW));oth+=v;if(o.hi)othH+=v}}
+    let nps=0,note='',wage=0,wm=0;
+    const mon=p.nps*M*adj*f,pm=p.jobPay*M*f,ex0=(p.jobPay-p.aval)*M;
+    for(let m=0;m<12;m++){const idx=y0+m;if(idx<retIdx)continue;if(sv){nps+=mon*.6;note='유족 60%';continue}const work=jobOn&&idx>=js&&idx<je;if(work){wage+=pm;wm++}
+      if(idx<startIdx)continue;let pay=mon;
+      if(work&&ex0>0){if(idx<normIdx){pay=0;note='지급정지'}else if(p.cut&&idx<normIdx+60){const c=idx>=CUTFREE&&ex0<200*M?0:npsCut(ex0)*f;if(c>0){pay=Math.max(mon/2,mon-c);note='감액'}}}
+      nps+=pay}
+    if(!note&&nps>0&&y*12+11>=startIdx&&y*12<startIdx)note=`${startIdx%12+1}월부터`;
+    const B=rb+ob;let W=0;
+    if(B>0&&on){
+      if(st==='B'){W=isEnd?B:(p.b10>0&&k<=10)?Math.min(B,p.b10*M*mo):B*mo/remM}
+      else if(st==='C'){if(isEnd)W=B;else if(k<=10)W=Math.min(B,p.small*M*mo);else W=p.cLump?B:B*mo/remM}
+      else if(st==='D'){W=CUST.all[y]||isEnd?B:CUST.auto&&CUST.auto[y]?B*mo/remM:Math.min(B,(CUST.m[y]||0)*M*mo)}
+    }
+    const L=k<=10?B/(11-k)*1.2:Infinity;
+    const wr=Math.min(W,rb),wo=W-wr,wrIn=Math.min(wr,L),wrOut=wr-wrIn,woIn=Math.min(wo,Math.max(0,L-wrIn)),woOut=wo-woIn;
+    const pr=age<70?.055:age<80?.044:.033;
+    const tIrp=wrIn*rRate*(k<=10?.7:.6)+wrOut*rRate+(woIn<=15e6?woIn*pr:woIn*.165)+woOut*.165;
+    rb-=wr;ob-=wo;ob+=(rb+ob)*ret*fr;
+    if(age===LE)lb={rb,ob,k10:k>10,pr:age<70?.055:age<80?.044:.033};
+    const tG=genTax(wage,sv?0:nps*p.npsTax/100);
+    const lumpY=i===0?lump:0,tL=i===0&&st==='A'?rows.lumpTax:0;
+    const tax=tIrp+tG+tL;if(!sv)taxSum+=tIrp+tG;
+    const fin=pot0>0?pot0*ret*fr:0,finH=fin>1e7?fin:0,nm=am-wm,exI=nps*.5+finH+othH;let ins=0,hiNote='';
+    if(wm>0){ins+=wage*(HI/2*(1+LTC)+(age<65?EMP:0))+Math.max(0,exI-2e7)*HI*(1+LTC)*wm/12;if(exI>2e7)hiNote='소득월액'}
+    const hiN=p.depOk&&nps+finH+othH<=2e7&&!othH?'피부양':'지역';if(hiN==='지역')ins+=(exI*HI*(1+LTC)+p.hiProp*M*12*f)*nm/12;
+    const hi=am===0?'–':wm===0?hiN:nm===0?'직장':'직장·'+hiN;
+    if(!sv)insSum+=ins;
+    const living=p.living*M*12*f*fr,flow=lumpY+W+wage+nps+oth-tax-ins-living,intr=(pot0+flow/2)*ret*fr;
+    pot=pot0+flow+(intr>0?intr*(1-.154):intr);
+    if(!sv&&pot<0&&short===null)short=age;
+    rows.push({sv,am,rNote:i===0?(am===0?`${p.bm}월 말 퇴직 · 이듬해부터`:am<12?`${p.bm}월 말 퇴직 · ${am}개월`:''):'',lim:L,tI:tIrp,wd:W,age,y,k:st==='A'?'–':on?k:y>p.irpEY?'종료':'개시 전',f,wage,nps,oth,irp:W+lumpY,tax,ins,hiNote,net:lumpY+W+wage+nps+oth-tax-ins,living,pot,bal:rb+ob,note,hi,big:W+lumpY>B*.5&&W+lumpY>5e7||(i===0&&st==='A')});
+  }
+  const xrows=rows.splice(rows.findIndex(o=>o.sv)),last=rows[rows.length-1];
+  return{rows,xrows,final:(last.pot+lb.rb*(1-rRate*(lb.k10?.6:.7))+lb.ob*(1-lb.pr))/last.f,lb,taxSum,insSum,short,start,na,rt};
+}
+
+const fmt=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e8?s+(a/1e8).toFixed(2)+'억':s+Math.round(a/1e4).toLocaleString('ko-KR')+'만'};
+const man=v=>Math.round(v/1e4).toLocaleString('ko-KR');
+
+
+const monthsIn=y=>{const s0=P.irpY*12+P.irpM-1,e0=P.irpEY*12+P.irpEM-1;return Math.max(0,Math.min(e0,y*12+11)-Math.max(s0,y*12)+1)};
+const dur=mo=>{const y=Math.floor(mo/12),m=mo%12;return(y?y+'년':'')+(y&&m?' ':'')+(m?m+'개월':'')};
+const shName=h=>h<0?`조기 ${dur(-h)}`:h>0?`연기 ${dur(h)}`:'정상';
+const ageL=mo=>`${Math.floor(mo/12)}세${mo%12?' '+mo%12+'개월':''}`;
+const mA=a=>a-(P&&P.bm>6?1:0);
+const ymL=idx=>`${Math.floor(idx/12)}.${String(idx%12+1).padStart(2,'0')}`;
+let RES=null,P=null;
+
+function run(){
+  P=read();P.pre13=false;P.b10On=P.b10>0;save(P);if(!P.b10On)P.b10=0;
+  const cMan=P.b10On&&P.b10>0;if(cMan)P.small=P.b10;$('small').disabled=cMan;$('small').closest('.f').style.opacity=cMan?.45:1;
+  P.retAge=Math.round(Math.min(75,Math.max(45,P.retAge)));P.life=Math.round(Math.min(110,Math.max(P.retAge+1,P.life)));P.birth=Math.round(Math.min(NOW-20,Math.max(1930,P.birth)));
+  P.npsNorm=Math.round(Math.min(70,Math.max(55,P.npsNorm)));P.bm=Math.round(Math.min(12,Math.max(1,P.bm)));
+  const bIdx=P.birth*12+P.bm;
+  const iMin=(P.birth+Math.max(55,P.retAge))*12+P.bm,iMax=(P.birth+P.life)*12+P.bm+11,iWant=Math.round(P.irpY)*12+Math.round(Math.min(12,Math.max(1,P.irpM)))-1,iIdx=Math.min(iMax,Math.max(iMin,iWant));
+  P.irpY=Math.floor(iIdx/12);P.irpM=iIdx%12+1;
+  const eMax=(P.birth+P.life+(P.bm>6?1:0)+3)*12+11,lifeEnd=(P.birth+P.life+(P.bm>6?1:0))*12+11,eWant=Math.round(P.irpEY)*12+Math.round(Math.min(12,Math.max(1,P.irpEM)))-1,eIdx=Math.min(eMax,Math.max(iIdx,eWant));
+  P.irpEY=Math.floor(eIdx/12);P.irpEM=eIdx%12+1;
+  const jIdx=Math.round(P.npsJoinY)*12+Math.round(Math.min(12,Math.max(1,P.npsJoinM)))-1,jEnd=Math.min((P.birth+60)*12+P.bm,(P.birth+P.retAge)*12+P.bm);
+  const jTot=Math.max(0,jEnd-jIdx),j02=Math.max(0,jEnd-Math.max(jIdx,2002*12));
+  P.npsTax=jTot>0?j02/jTot*100:100;
+  const short10=jTot<120;
+  if(P.npsAuto){P.nps=Math.round(npsCalc(jIdx,jEnd,P.aval,P.npsB));$('nps').value=P.nps}
+  $('nps').disabled=P.npsAuto;$('npsB').disabled=!P.npsAuto;$('npsB').closest('.f').style.opacity=P.npsAuto?1:.45;
+  if(short10)P.nps=0;
+  $('joinInfo').innerHTML=`가입기간 <b>${dur(jTot)||'0개월'}</b> (${ymL(jIdx)} ~ ${ymL(jEnd-1)})<br>과세 대상 <b>${P.npsTax.toFixed(0)}%</b> · 2002년 이후 납입분 비율${P.npsAuto&&!short10?`<br>자동 계산 월 예상액 <b>${P.nps.toLocaleString('ko-KR')}만원</b> (정상 개시, 현재가치)${P.npsB>637?'<br>평균소득은 상한 637만원으로 계산':''}`:''}${short10?'<br><span class="w">가입 10년 미만 · 연금 대신 반환일시금 대상</span>':''}`;
+  const na=P.npsNorm,legal=normAge(P.birth),early=-Math.min(60,Math.max(0,(na-P.retAge)*12));
+  const nIdx=(P.birth+na)*12+P.bm,want=Math.round(P.npsY)*12+Math.round(Math.min(12,Math.max(1,P.npsM)))-1,mine=Math.min(60,Math.max(early,want-nIdx));
+  const sh=[...new Set([early,0,60,mine])].sort((a,b)=>a-b);
+  const grid={};let best=null,bestMine=null;
+  if(DINIT){DINIT=false;const n=P.pre13?5:10;for(let y=P.irpY;y<P.irpY+n;y++)CUST.m[y]=30;CUST.all[P.irpY+n]=true}
+  for(const s of ST)for(const h of sh){const r=sim(P,s,h,P.jobOn);grid[s+h]=r;if(!best||r.final>best.r.final)best={s,h,r};if(h===mine&&(!bestMine||r.final>bestMine.r.final))bestMine={s,h,r}}
+  if(!sel||!sh.includes(sel.h)||(RES&&RES.mine!==mine))sel={s:sel?sel.s:bestMine.s,h:mine};
+  const y11=(P.irpY+(P.pre13?5:10))*12;
+  RES={grid,sh,best,na,mine,legal,bestMine,bIdx,iIdx,nIdx,y11,eIdx,eW:Math.max(iIdx,eWant),bM1:0};
+  const rt=retireTax(P.sev*1e4,P.svc);
+  {const on=P.othOn,L=P.oth||[],rI=(P.birth+P.retAge)*12+P.bm,w0=(P.birth+P.retAge)*12,lim=(P.birth+P.life+(P.bm>6?1:0)+4)*12;$('othList').style.opacity=on?1:.5;$('othAdd').style.opacity=on?1:.5;
+   let tot=0,mx=0,pre=false,out=false;const ln=L.map((o,i)=>{const s0=(P.birth+o.from)*12+P.bm,oS=Math.max(w0,s0),oE=Math.min((P.birth+o.to+1)*12+P.bm,lim),n=Math.max(0,oE-oS);if(o.to<o.from)return`${i+1}. <b>${esc(o.nm)}</b> <span class="w">끝 나이가 시작보다 앞섭니다</span>`;if(!(n>0&&o.pay>0))return`${i+1}. <b>${esc(o.nm)}</b> 받는 기간·금액이 없습니다`;tot+=o.pay*n*1e4;if(oS<rI)pre=true;if(s0<w0)out=true;return`${i+1}. <b>${esc(o.nm)}</b> 월 ${o.pay.toLocaleString('ko-KR')}만 · ${ymL(oS)}~${ymL(oE-1)} (${dur(n)})${o.inf?'':' · 고정'}${o.hi?' · 건보':''}`});
+   for(let a=P.retAge;a<=P.life+4;a++){const v=L.filter(o=>o.to>=o.from&&a>=o.from&&a<=o.to).reduce((t,o)=>t+o.pay,0);if(v>mx)mx=v}
+   $('othInfo').innerHTML=!on?'임대료 · 개인연금 · 배당 등 매달 들어오는 돈을 항목별로 넣습니다':!L.length?'＋ 항목 추가로 소득을 넣으세요':ln.join('<br>')+(tot>0?`<br>합계 약 <b>${fmt(tot)}원</b> (현재가치)${L.length>1?` · 겹치는 기간 최대 월 <b>${mx.toLocaleString('ko-KR')}만원</b>`:''}`:'')+(pre?`<br>퇴직(${ymL(rI-1)}) 전에 받는 금액도 금융자산에 더합니다`:'')+(out?`<br><span class="w">${ymL(w0)} 이전은 계산 범위 밖이라 뺍니다</span>`:'')}
+  $('rtInfo').innerHTML=`예상 퇴직소득세 <b>${fmt(rt)}원</b> · 실효세율 ${(P.sev>0?rt/(P.sev*1e4)*100:0).toFixed(1)}%<br>개시 <b>${ageL(iIdx-bIdx)}</b>, 그해가 ${P.pre13?6:1}년차 · 11년차 <b>${ymL(y11)}</b> (${Math.floor((y11-bIdx)/12)}세)${iWant!==iIdx?`<br><span class="w">${iWant<iMin?(P.retAge>=55?`정년 퇴직(${ymL(iMin-1)}, ${P.retAge}세 생일) 전이라 퇴직금이 IRP에 없음 → ${ymL(iMin)}로 맞춤`:`만 55세(${ymL(iMin-1)}) 이전이라 ${ymL(iMin)}로 맞춤`):`기대수명 이후라 ${ymL(iMax)}로 맞춤`}</span>`:''}`;
+  const mAdj=mine<0?1+.005*mine:1+.006*mine;
+  $('npsInfo').innerHTML=`개시 <b>${ageL(na*12+mine)}</b> · ${shName(mine)} · 월 <b>${Math.round(P.nps*mAdj).toLocaleString('ko-KR')}만원</b>${mine?` (${mine<0?'−':'+'}${Math.abs((mAdj-1)*100).toFixed(1)}%)`:''}${want!==nIdx+mine?`<br><span class="w">가능 범위 ${ymL(nIdx+early)} ~ ${ymL(nIdx+60)}로 맞춤</span>`:''}<br>정상 개시 ${ymL(nIdx)} · 법정 개시 나이 ${legal}세`;
+  {const per=eIdx-iIdx+1,mpm=o=>o&&o.wd>0?Math.round(o.wd/1e4/Math.max(1,monthsIn(o.y))):0,rB=sim(P,'B',mine,P.jobOn).rows,rA=P.b10>0?sim({...P,b10:0},'B',mine,P.jobOn).rows:rB;
+   const auto1=mpm(rA.find(o=>o.wd>0)),m1=P.b10>0?Math.round(P.b10):auto1,y11Y=Math.floor(y11/12),has11=y11Y<=P.irpEY,m11=has11?mpm(rB.find(o=>o.y===y11Y)):0;
+   const dry=P.b10>0&&rB.some(o=>o.y>=P.irpY&&o.y<y11Y&&o.bal<=1e3),over=rB.some(o=>typeof o.k==='number'&&o.k<=10&&o.wd>o.lim+1e3);
+   RES.bM1=m1;RES.bM11=m11;$('b10').disabled=false;$('b10').placeholder=`자동 ${auto1}`;$('b10Tag').textContent=P.b10On?'직접':'자동';$('b10Tag').classList.toggle('man',P.b10On);$('b11').value=has11&&m11?m11.toLocaleString('ko-KR'):'–';$('p1rng').textContent=`${ymL(iIdx)} ~ ${ymL(Math.min(eIdx,y11-1))}`;$('p2rng').textContent=has11?`${ymL(y11)} ~ ${ymL(eIdx)}`:'종료가 11년 전이라 없음';$('pHint').innerHTML=`${P.b10On?`1~10년은 입력한 <b>월 ${P.b10.toLocaleString('ko-KR')}만원</b>`:`1~10년은 비워 두면 자동(월 약 ${auto1.toLocaleString('ko-KR')}만원)`} · 11년부터는 남은 잔액을 종료까지 남은 개월로 나눠 해마다 자동 분산${has11&&m11?` (첫해 월 약 ${m11.toLocaleString('ko-KR')}만원)`:''}${dry?'<br><span class="w">1~10년 월 수령액이 커서 11년 전에 잔액이 바닥납니다</span>':''}`;
+   $('bInfo').innerHTML=`수령 기간 <b>${ymL(iIdx)} ~ ${ymL(eIdx)}</b> (${dur(per)})${eIdx>lifeEnd?`<br>기대수명(${ymL(lifeEnd)}) 뒤 ${dur(eIdx-lifeEnd)}분은 표·타임라인에 참고로 표시하고, 순자산은 그때 남은 IRP 잔액을 세후로 더해 계산합니다`:''}${eWant>eIdx?`<br><span class="w">기대수명 뒤 3년까지만 보여 ${ymL(eIdx)}로 맞춤</span>`:''}<br>B 기간 맞춤 · ${P.pre13?6:1}~10년차 월 <b>${m1.toLocaleString('ko-KR')}만원</b> ${P.b10>0?'(직접 입력, C 연차쌓기도 같은 금액)':'(자동, 첫해 기준)'}${has11&&!m11?`<br>11년차 <b>${ymL(y11)}</b>에는 남은 잔액이 없습니다`:has11?`<br>11년차 <b>${ymL(y11)}</b>부터 월 약 <b>${m11.toLocaleString('ko-KR')}만원</b> (잔액 ÷ 남은 개월, 해마다 다시 계산)`:'<br>종료 연월이 11년차 전이라 40% 감면 구간이 없습니다'}${dry?'<br><span class="w">${P.pre13?6:1}~10년차 월 수령액이 커서 11년차 전에 잔액이 바닥납니다</span>':''}${over?'<br><span class="w">연금수령 한도를 넘는 해가 있어 넘는 부분은 퇴직소득세 감면이 없습니다</span>':''}${per<60?'<br><span class="w">퇴직연금을 연금으로 받으려면 보통 5년 이상 기간이 필요합니다</span>':''}${eWant<iIdx?`<br><span class="w">개시 연월보다 앞서 ${ymL(eIdx)}로 맞춤</span>`:''}`}
+  STRAT.C=P.cLump?'연차 쌓기 → 11년차 일시 인출':'연차 쌓기 → 11년차부터 분할';
+  SUBS.C=P.cLump?'소액 수령 후 11년차에 잔액 전부 인출':'소액 수령 후 11년차부터 종료까지 나눠 수령';
+  $('cInfo').innerHTML=(cMan?'${P.pre13?6:1}~10년차 금액은 위 퇴직연금 칸의 직접 입력값을 씁니다<br>':'')+(P.cLump?`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>에 잔액 전부 인출, 이후 수령 없음`:`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>부터 ${ymL(eIdx)}까지 잔액 ÷ 남은 개월로 수령`);
+  summary();matrix();detail();if(typeof grpSum==='function')try{grpSum()}catch(e){}
+}
+
+function summary(){
+  const{best,grid}=RES;const vals=Object.values(grid).map(r=>r.final),worst=Math.min(...vals),b=best.r;
+  const alt=sim(P,best.s,best.h,!P.jobOn),jd=P.jobOn?b.final-alt.final:alt.final-b.final;
+  const big=fmt(b.final),unit=big.endsWith('억')?'억원':'만원';
+  $('sum').innerHTML=`<div class="a"><div class="lab">퇴직설계 시뮬레이터가 추천하는 자산 운영 방안</div>
+  <h2>${STRAT[best.s]} + 국민연금 ${shName(best.h)} (${ageL(b.start)} 개시)</h2>
+  <div class="bigrow"><div class="big num">${big.replace(/[억만]$/,'')}<small>${unit}</small></div>
+  <p class="cap">${P.life}세 시점 순자산(현재가치) · 가장 불리한 조합보다 <b>${fmt(b.final-worst)}원</b> 많음</p></div></div>
+  <div class="stats">
+  <div><span>내 개시 시점 최적</span><b>${fmt(RES.bestMine.r.final)}원</b><em>${SHORT[RES.bestMine.s]} · ${ageL(RES.na*12+RES.mine)} 개시</em></div>
+  <div><span>재취업 효과</span><b style="color:var(${jd>=0?'--good':'--bad'})">${jd>=0?'+':''}${fmt(jd)}원</b><em>${P.jobFrom}~${P.jobTo}세 ${P.jobOn?'근무 시':'근무하면'}</em></div>
+  <div><span>평생 세금 · 건보료 (명목)</span><b>${fmt(b.taxSum+b.insSum)}원</b><em>세금 ${fmt(b.taxSum)} · 건보 등 ${fmt(b.insSum)}</em></div>
+  <div><span>생활비 부족 시작</span><b${b.short!==null?' style="color:var(--bad)"':''}>${b.short===null?'없음':mA(b.short)+'세'}</b><em>월 ${P.living.toLocaleString('ko-KR')}만원 기준</em></div>
+  </div>`;
+}
+
+function timeline(){
+  const r=RES.grid[sel.s+sel.h],a0=P.retAge,dA=P.life+1+(P.bm>6?1:0),a1=dA+3,span=a1-a0,bI=RES.bIdx;
+  const pc=a=>Math.max(0,Math.min(100,(a-a0)/span*100));
+  const seg=(c,from,to,txt)=>to>from?`<div class="seg ${c}" style="left:${pc(from)}%;width:${pc(to)-pc(from)}%" title="${txt}"><span class="st">${txt}</span></div>`:'';
+  const eA=Math.min(a1,(RES.eIdx+1)/12-P.birth),iA=RES.iIdx/12-P.birth,y11A=RES.y11/12-P.birth,nA=(RES.nIdx+sel.h)/12-P.birth;
+  let lump=null;if(sel.s==='A')lump=a0;else if(sel.s==='C'&&P.cLump)lump=y11A;else if(sel.s==='D'){const ys=Object.keys(CUST.all).filter(k=>CUST.all[k]).map(Number).filter(y=>y>=P.irpY).sort((a,b)=>a-b);if(ys.length)lump=ys[0]-P.birth}
+  const y11Y=RES.y11/12|0,o11=r.rows.find(o=>o.y===y11Y),w11=o11?o11.wd:0;
+  const y11T=!w11?'':(sel.s==='C'&&P.cLump)||(sel.s==='D'&&CUST.all[y11Y])?`일시 ${w11>=1e8?(w11/1e8).toFixed(1)+'억':Math.round(w11/1e4).toLocaleString('ko-KR')+'만'} · `:`월 약 ${Math.round(w11/1e4/Math.max(1,monthsIn(y11Y))).toLocaleString('ko-KR')}만 · `;
+  const mAdj=sel.h<0?1+.005*sel.h:1+.006*sel.h;
+  const lanes=[
+    ['재취업',P.jobOn?seg('wage',Math.max(P.retAge,P.jobFrom)+P.bm/12,Math.min(dA,P.jobTo+P.bm/12),`월 ${P.jobPay}만`):''],
+    ['퇴직연금',sel.s==='A'?seg('irp2',a0,a0+.6,''):seg('irp1',iA,Math.min(y11A,eA),(sel.s==='B'?`월 ${P.b10>0?'':'약 '}${RES.bM1.toLocaleString('ko-KR')}만 · `:sel.s==='C'?`월 ${P.small}만 · `:'')+`${P.pre13?6:1}~10년차 · 감면 30%`)+seg('irp2',Math.max(iA,y11A),sel.s==='C'&&P.cLump?Math.min(eA,y11A+1):eA,y11T+'11년차~ · 감면 40%')],
+    ['국민연금',P.nps>0?seg('nps',nA,dA,`월 ${Math.round(P.nps*mAdj)}만 · ${ageL(r.start)}~`)+seg('nps sv',Math.max(nA,dA),a1,`유족 60% · 월 ${Math.round(P.nps*mAdj*.6)}만`):'']];
+  if(P.othOn)(P.oth||[]).filter(o=>o.pay>0&&o.to>=o.from).forEach(o=>lanes.push([`<span title="${esc(o.nm)}">${esc(o.nm)}</span>`,seg('oth',Math.max(a0,o.from+P.bm/12),Math.min(a1,o.to+1+P.bm/12),`월 ${o.pay.toLocaleString('ko-KR')}만${o.inf?'':' · 고정'}`)]));
+  const narrow=matchMedia("(max-width:640px)").matches,tw=Math.max(100,$('tl').clientWidth-36-(narrow?74:98)),py=tw/span;
+  const full=py>=34,yk=py>=22?1:[2,5,10].find(k=>py*k>=34)||10,ak=[1,2,5,10].find(k=>py*k>=20)||10,yrs=[];for(let a=a0;a<a1;a++)yrs.push(a);
+  const cf=v=>v>=1e8?(v/1e8).toFixed(v>=1e9?0:1)+'억':Math.round(v/1e4).toLocaleString('ko-KR')+'만';
+  const am=r.rows.concat(r.xrows).filter(o=>o.irp>0),med=am.length?[...am].sort((p,q)=>p.irp-q.irp)[Math.floor(am.length/2)].irp:0,gapY=Math.ceil(58/py);let lastA=-99,lastV=-1;
+  const amts=am.filter(o=>{const big=o.irp>med*3,ch=Math.abs(o.irp-lastV)>lastV*.05;const ok=py>=58||(big&&o.age-lastA>=Math.ceil(50/py))||(ch&&o.age-lastA>=gapY);if(ok){lastA=o.age;lastV=o.irp}return ok}).map(o=>`<i class="${o.irp>med*3?'big':''}" style="left:${pc(o.age+.5)}%" title="${o.y}년 ${man(o.irp)}만원">${cf(o.irp)}</i>`).join('');
+  const lab=a=>(a-a0)%yk===0,labA=a=>(a-a0)%ak===0,yl=y=>full||yk>1?y:`'${String(y).slice(2)}`;
+  $('tlT').textContent=`생애 타임라인 · ${SHORT[sel.s]} + 국민연금 ${shName(sel.h)}`;
+  $('tl').innerHTML=`<div class="tlb"><div class="grid">${yrs.concat(a1).map(a=>`<b style="left:${pc(a)}%"></b>`).join('')}<div class="ext" style="left:${pc(dA)}%"></div><div class="dl" style="left:${pc(dA)}%"><i>기대수명 ${P.life}세 →</i></div></div>`+
+  `<div class="axis yr">${yrs.filter(lab).map(a=>`<i style="left:${pc(a+.5)}%">${yl(P.birth+a)}</i>`).join('')}</div>`+
+  lanes.map(([n,h],i)=>`<div class="lane"><span>${n}</span><div class="trk">${h}${i===1&&lump!==null?`<div class="pin" style="left:${pc(lump)}%" title="목돈 인출"></div>`:''}</div></div>`+(i===1?`<div class="lane amt"><span>연 수령액</span><div class="trk">${amts}</div></div>`:'')).join('')+
+  `<div class="axis">${yrs.filter(labA).map((a,j)=>`<i style="left:${pc(a+.5)}%">${j===0?'만 ':''}${mA(a)}${j===0?'세':''}</i>`).join('')}</div></div>`;
+}
+
+function matrix(){
+  const{grid,sh,best}=RES,vals=Object.values(grid).map(r=>r.final),lo=Math.min(0,...vals),hi=Math.max(...vals);
+  let h=`<thead><tr><th class="corner"><span class="cn">국민연금 개시 →</span><span class="cr">퇴직연금 인출 ↓</span></th>${sh.map(x=>`<th class="${x===RES.mine?'me':''}">${shName(x)}${x===RES.mine?' · 내 선택':''}<small>${ageL(RES.na*12+x)} 개시</small></th>`).join('')}</tr></thead><tbody>`;
+  for(const s of ST){h+=`<tr><td>${s} ${STRAT[s]}<small>${s==='B'?(P.b10>0?`${P.pre13?6:1}~10년차 월 ${P.b10.toLocaleString('ko-KR')}만 → 11년차부터 자동 분할`:`${ymL(RES.iIdx)} ~ ${ymL(RES.eIdx)} 기간에 나눠 수령`):SUBS[s]}</small></td>`;
+    for(const x of sh){const r=grid[s+x],isB=best.s===s&&best.h===x,isS=sel.s===s&&sel.h===x,w=hi>lo?Math.max(0,(r.final-lo)/(hi-lo)*100):0;
+      h+=`<td><button type="button" class="cell${isS?' sel':''}${isB?' best':''}${r.final<0?' neg':''}" data-s="${s}" data-h="${x}" aria-pressed="${isS}">${isB?'<span class="badge">★ 추천</span>':''}<span class="v">${fmt(r.final)}</span><span class="s">세금·건보 ${fmt(r.taxSum+r.insSum)}${r.short!==null?` · ${mA(r.short)}세 부족`:''}</span><span class="bar"><i style="width:${w.toFixed(1)}%"></i></span></button></td>`}
+    h+='</tr>'}
+  $('mx').innerHTML=h+'</tbody>';
+  npsComment();
+  explain();
+}
+
+function npsComment(){
+  const el=$('npsCmt');if(!P.nps){el.innerHTML='';return}
+  const{grid,sh,na}=RES,s=sel.s,pv=h=>grid[s+h].rows.reduce((a,o)=>a+o.nps/o.f,0),fin=h=>grid[s+h].final;
+  const L=sh.map(h=>({h,v:pv(h),f:fin(h)})),top=L.reduce((a,b)=>b.v>a.v?b:a),topF=L.reduce((a,b)=>b.f>a.f?b:a);
+  const lifeM=(P.life+1)*12,nm=h=>h===0?'정상 수급':h<0?`조기 ${dur(-h)}`:`연기 ${dur(h)}`;
+  const be=h=>h<0?na*12+(200+h):na*12+h+Math.round(1/.006);
+  const line=L.map(x=>`${nm(x.h)} <b>${fmt(x.v)}</b>`).join(' · ');
+  const bes=L.filter(x=>x.h!==0).map(x=>`${x.h<0?'조기':'연기'} ${dur(Math.abs(x.h))}은 <b>${ageL(be(x.h))}</b>`);
+  el.innerHTML=`<span class="h">💬 기대수명 ${P.life}세라면 국민연금은 <b>${nm(top.h)}</b>이 가장 유리합니다</span>`+
+    `기대수명까지 받는 합계(현재가치) ${line}<br>`+
+    (bes.length?`정상 수급과 역전되는 나이: ${bes.join(', ')} — 이보다 오래 살면 ${L.some(x=>x.h<0)?'조기는 손해':''}${L.some(x=>x.h<0)&&L.some(x=>x.h>0)?', ':''}${L.some(x=>x.h>0)?'연기는 이득':''}<br>`:'')+
+    (topF.h!==top.h?`세금·건보료·재취업 감액까지 따진 순자산으로는 <b>${nm(topF.h)}</b>이 더 유리 (${fmt(topF.f)}원)`:`세금·건보료까지 따진 순자산으로도 같은 결론`);
+}
+
+function explain(){
+  const{grid,best}=RES,b={s:best.s,h:best.h},same=b.s===sel.s&&b.h===sel.h;
+  const sum=(r,k)=>r.rows.reduce((a,o)=>a+o[k]/o.f,0);
+  const info=c=>{const r=grid[c.s+c.h],mAdj=c.h<0?1+.005*c.h:1+.006*c.h,notes=[...new Set(r.rows.map(o=>o.note).filter(n=>n==='감액'||n==='지급정지'))];
+    const irp={A:`퇴직 때 퇴직금·IRP를 한 번에 받습니다. 퇴직소득세를 감면 없이 100% 냅니다.`,
+      B:`${ymL(RES.iIdx)} ~ ${ymL(RES.eIdx)}에 받습니다. ${P.pre13?6:1}~10년차 월 ${P.b10>0?'':'약 '}<b>${RES.bM1.toLocaleString('ko-KR')}만원</b>${P.b10>0?'(직접 입력)':''}${RES.bM11?`, 11년차부터 월 약 <b>${RES.bM11.toLocaleString('ko-KR')}만원</b>(잔액 ÷ 남은 개월)`:''}이고, ${P.pre13?6:1}~10년차는 퇴직소득세 30%, 11년차부터 40%를 감면받습니다.`,
+      C:`1~10년차에 월 <b>${P.small}만원</b>만 받아 연차를 쌓습니다. ${P.cLump?`11년차(${ymL(RES.y11)})에 잔액을 모두 찾습니다(40% 감면).`:`11년차부터 종료 연월까지 나눠 받습니다(40% 감면).`}`,
+      D:`왼쪽 퇴직금·IRP의 "연금 수령 구간"에서 정한 구간별 월 수령액대로 받습니다.`}[c.s];
+    return{r,irp,nps:P.nps>0?`<b>${ymL(RES.nIdx+c.h)}</b>(${ageL(RES.na*12+c.h)})부터 월 약 <b>${Math.round(P.nps*mAdj).toLocaleString('ko-KR')}만원</b>을 받습니다(${shName(c.h)}${c.h<0?`, 평생 ${(-c.h*.5).toFixed(1)}% 감액`:c.h>0?`, 평생 ${(c.h*.6).toFixed(1)}% 증액`:''}).${notes.length?` 재취업 기간에는 ${notes.join('·')}됩니다.`:''}`:'가입기간이 10년 미만이라 연금이 없습니다.',
+      tax:`세금 <b>${fmt(r.taxSum)}</b> · 건보 등 <b>${fmt(r.insSum)}</b> (명목)`,
+      life:r.short===null?`${P.life}세까지 생활비가 모자라지 않습니다.`:`<b style="color:var(--bad)">${mA(r.short)}세</b>부터 금융자산이 바닥나 생활비가 모자랍니다.`,
+      npsT:sum(r,'nps'),irpT:sum(r,'irp'),taxT:sum(r,'tax'),insT:sum(r,'ins')}};
+  const card=(c,cls,tag)=>{const x=info(c);return`<section class="${cls}"><h4><span class="tg">${tag}</span>${STRAT[c.s]} + 국민연금 ${shName(c.h)}</h4>
+    <div class="k">${fmt(x.r.final)}원<small>${P.life}세 순자산 (현재가치)</small></div>
+    <ul><li>퇴직연금: ${x.irp}</li><li>국민연금: ${x.nps}</li><li>${x.tax}</li><li>${x.life}</li></ul>`};
+  if(same){$('why').innerHTML=card(b,'b s','★ 추천 · 선택')+`<div class="d">지금 선택한 조합이 가장 유리한 조합입니다. 다른 칸을 누르면 이 조합과 비교해 무엇이 다른지 보여 줍니다.</div></section>`;return}
+  const B=info(b),S=info(sel),gap=B.r.final-S.r.final;
+  const diffs=[['국민연금 수령',S.npsT-B.npsT],['퇴직연금 수령',S.irpT-B.irpT],['세금',B.taxT-S.taxT],['건보 등',B.insT-S.insT]].filter(([,v])=>Math.abs(v)>=1e6).sort((a,c)=>Math.abs(c[1])-Math.abs(a[1])).slice(0,3)
+    .map(([n,v])=>`${n} ${n==='세금'||n==='건보 등'?(v>=0?'적게 냄':'더 냄'):(v>=0?'더 받음':'덜 받음')} <b>${fmt(Math.abs(v))}</b>`).join(' · ');
+  $('why').innerHTML=card(b,'b','★ 추천')+`<div class="d">가장 유리한 조합입니다. 선택한 조합보다 순자산이 <b>${fmt(gap)}원</b> 많습니다.</div></section>`+
+    card(sel,'s','선택')+`<div class="d">추천보다 <b>${fmt(gap)}원</b> 적습니다.${diffs?`<br>추천 대비 (현재가치 합계): ${diffs}`:''}${sel.h===RES.mine&&b.h!==RES.mine&&sel.s!==RES.bestMine.s?`<br>내가 정한 국민연금 개시 시점 안에서는 <b>${SHORT[RES.bestMine.s]}</b> 방식이 가장 유리합니다(${fmt(RES.bestMine.r.final)}원).`:sel.h===RES.mine&&b.h!==RES.mine?`<br>내가 정한 국민연금 개시 시점 안에서는 이 방식이 가장 유리합니다. 차이는 국민연금 개시 시점에서 생깁니다.`:''}</div></section>`;
+}
+
+function detail(){
+  const r=RES.grid[sel.s+sel.h];
+  {const rr=RES.grid[sel.s+sel.h].rows,cnt={},first={};rr.forEach(o=>o.hi.split('·').forEach(h=>{cnt[h]=(cnt[h]||0)+1;if(!(h in first))first[h]=o}));const z=first['지역'];
+   $('hiInfo').innerHTML=`선택 조합 기준 · ${['직장','피부양','지역'].filter(k=>cnt[k]).map(k=>`${k} <b>${cnt[k]}년</b>`).join(' · ')}${z?`<br>지역가입 첫해 ${z.y}년 (${mA(z.age)}세) 월 약 <b>${man(z.ins/12/z.f)}만원</b> (현재가치)`:''}${first['직장']?`<br>재취업 중 건보·고용 월 약 <b>${man(P.jobPay*1e4*(HI/2*(1+LTC)+(first['직장'].age<65?EMP:0)))}만원</b>`:''}`}
+  $('c1t').textContent=`나이별 수입 · ${SHORT[sel.s]}`;
+  $('ytT').textContent=`연도별 현금흐름 · ${SHORT[sel.s]} + 국민연금 ${shName(sel.h)}`;
+  $('c2s').textContent=`현재가치 · 국민연금 ${shName(sel.h)}`;
+  const hd=['나이 (연도)','IRP 연차','근로소득','국민연금','기타 소득','IRP 인출','세금','건보·고용','세후 수입','금액 계 (월)','생활비','금융자산','IRP 잔액','건보'];
+  $('yt').innerHTML=`<thead><tr>${hd.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.rows.concat(r.xrows.map(o=>({...o,x:1}))).map((o,i)=>(o.x&&i===r.rows.length?`<tr class="exthd"><td colspan="14">기대수명 ${P.life}세 이후 3년 · 참고용 — 국민연금은 배우자 유족연금 60%로 보고, 순자산·추천·세금 합계에는 넣지 않습니다</td></tr>`:'')+`<tr class="${o.big?'hl':''}${o.x?' ext':''}"><td>${mA(o.age)}세 <span class="n">${o.y}${o.rNote?' · '+o.rNote:''}</span></td><td>${o.k}</td><td>${man(o.wage)}</td><td>${man(o.nps)}${o.note?`<span class="n">${o.note}</span>`:''}</td><td>${man(o.oth)}</td><td>${man(o.irp)}</td><td>${man(o.tax)}</td><td>${man(o.ins)}</td><td><b>${man(o.net)}</b></td><td class="mo">${man(o.net/(o.am>0?o.am:12))}</td><td>${man(o.living)}</td><td class="${o.pot<0?'neg':''}">${man(o.pot)}</td><td>${man(o.bal)}</td><td>${o.hi}${o.hiNote?`<span class="n">${o.hiNote}</span>`:''}</td></tr>`).join('')}</tbody>`;
+  timeline();draw1();draw2();
+}
+
+function buildD(){
+  const y0=P.irpY,y1=P.irpEY,sig=[y0,y1,P.birth,P.bm,P.pre13,P.irpM,P.irpEM].join();
+  if(sig===DSIG)return;DSIG=sig;const n=P.pre13?5:10;
+  
+  let h='<thead><tr><th>연도</th><th>나이</th><th>연차</th><th>월 수령액</th><th>전액</th><th>연간 인출</th><th>연금수령 한도(연)</th><th>퇴직연금 세금</th><th>연말 잔액</th></tr></thead><tbody>';
+  for(let y=y0;y<=y1;y++){const k=(P.pre13?6:1)+(y-y0);
+    h+=`<tr data-y="${y}"><td>${y}${y===y0&&P.irpM>1?` <span class="n">${P.irpM}월~</span>`:''}${y===y1&&P.irpEM<12?` <span class="n">~${P.irpEM}월</span>`:''}</td><td>${mA(y-P.birth)}세</td><td>${k}${k===11?' <span class="n">감면 40%</span>':''}</td><td><div class="in"><input class="dm" data-y="${y}" type="number" min="0" placeholder="0" value="${CUST.m[y]??''}"${CUST.all[y]?' disabled':''}><span>만원</span></div></td><td style="text-align:center"><input class="da" data-y="${y}" type="checkbox" aria-label="${y}년 전액 인출"${CUST.all[y]?' checked':''}></td><td class="c1"></td><td class="c2"></td><td class="c3"></td><td class="c4"></td></tr>`}
+  $('dt').innerHTML=h+'</tbody>';
+}
+function updateD(){
+  const hD=sel.s==='D'?sel.h:RES.mine,r=RES.grid['D'+hD],by={},OVY=new Set();r.rows.concat(r.xrows).forEach(o=>by[o.y]=o);let tw=0,tt=0,over=0;
+  for(const tr of $('dt').tBodies[0].rows){const y=+tr.dataset.y,o=by[y];if(!o)continue;const c=tr.cells,k=typeof o.k==='number'?o.k:0,ov=k>0&&k<=10&&o.wd>o.lim+1;
+    c[5].textContent=man(o.wd);c[6].innerHTML=k>10?'한도 없음':ov?`<span class="warn">${man(o.lim)} 초과</span>`:man(o.lim);c[7].textContent=man(o.tI);c[8].textContent=man(o.bal);
+    tr.classList.toggle('all',!!CUST.all[y]);tr.classList.toggle('over',ov);tw+=o.wd;tt+=o.tI;if(ov){over++;OVY.add(y)}}
+  renderSegs();for(const r of $('dSegs').querySelectorAll('.sg')){const f=+r.dataset.f,t=+r.dataset.t,n=[...OVY].filter(y=>y>=f&&y<=t).length,i=r.querySelector('.sgi');r.classList.toggle('ov',n>0);let x='';
+    if(r.querySelector('.sgM').value==='u'){const ms=[];for(let y=f;y<=t;y++){const o=by[y];if(o&&o.wd>0)ms.push(Math.round(o.wd/1e4/Math.max(1,monthsIn(y))))}const ip=r.querySelector('.sgA');if(ms.length){const lo=Math.min(...ms),hi=Math.max(...ms);ip.value=ms[0];x=` · 자동 월 ${lo===hi?lo.toLocaleString('ko-KR'):lo.toLocaleString('ko-KR')+'~'+hi.toLocaleString('ko-KR')}만 (잔액 ÷ 남은 개월)`}else ip.value=''}
+    i.textContent=i.dataset.base+x+(n?` · 한도 초과 ${n}개 연도(초과분 감면 없음)`:'')}
+  const best=RES.best.r.final;
+  $('dsum').innerHTML=`국민연금 ${shName(hD)} 기준 · 총 인출 <b>${fmt(tw)}원</b> · 퇴직연금 세금 <b>${fmt(tt)}원</b> (실효 ${tw>0?(tt/tw*100).toFixed(1):'0.0'}%) · ${P.life}세 순자산 <b>${fmt(r.final)}원</b>${r.final>=best-1?' · 전체 최적':` · 최적보다 ${fmt(best-r.final)}원 적음`}${over?` · <span style="color:var(--bad)">${over}개 연도 한도 초과(초과분 퇴직소득세 100%)</span>`:''}`;
+}
+$('dt').addEventListener('input',e=>{const t=e.target,y=t.dataset.y;if(!y)return;
+  if(t.classList.contains('dm')){const v=parseFloat(t.value);if(isFinite(v)&&v>0)CUST.m[y]=v;else delete CUST.m[y]}
+  else if(t.classList.contains('da')){if(t.checked)CUST.all[y]=true;else delete CUST.all[y];const m=t.closest('tr').querySelector('.dm');if(m)m.disabled=t.checked}
+  saveD();run()});
+const reD=()=>{saveD();DSIG=null;run()};
+function segsFromCust(){const y0=P.irpY,y1=P.irpEY,out=[],cut=new Set(CUST.cut||[]);
+  for(let y=y0;y<=y1;y++){const a=!!CUST.all[y],u=!a&&!!(CUST.auto&&CUST.auto[y]),md=a?'a':u?'u':'m',v=md==='m'?(+CUST.m[y]||0):0,L=out[out.length-1];
+    if(L&&md!=='a'&&L.mode===md&&L.amt===v&&!cut.has(y))L.t=y;else out.push({f:y,t:y,mode:md,amt:v});if(a)break}
+  return out.length?out:[{f:y0,t:y1,mode:'m',amt:0}]}
+function custFromSegs(sg){const y0=P.irpY,y1=P.irpEY;CUST={m:{},all:{},auto:{},cut:sg.map(g=>Math.min(g.f,g.t)).filter(y=>y>y0)};
+  for(const g of sg){const f=Math.max(y0,Math.min(g.f,g.t)),t=Math.min(y1,Math.max(g.f,g.t));if(f>t)continue;
+    if(g.mode==='a'){for(let y=f;y<=t;y++)delete CUST.m[y];CUST.all[f]=true}else if(g.mode==='u'){for(let y=f;y<=t;y++){delete CUST.m[y];CUST.auto[y]=true}}else for(let y=f;y<=t;y++){if(g.amt>0)CUST.m[y]=g.amt;else delete CUST.m[y]}}}
+let SEGSIG='';
+function renderSegs(force){const sg=segsFromCust(),sig=JSON.stringify([sg,P.irpY,P.irpEY,P.pre13]);if(!force&&sig===SEGSIG)return;SEGSIG=sig;const k0=P.pre13?6:1;
+  $('dSegs').innerHTML=sg.map((g,i)=>{const kf=k0+g.f-P.irpY,kt=k0+g.t-P.irpY,cut=kt<=10?'감면 30%':kf>10?'감면 40%':'감면 30%→40%',n=g.t-g.f+1;
+    return `<div class="sg" data-f="${g.f}" data-t="${g.t}"><span class="sgn">구간 ${i+1}</span><div class="in"><input class="sgF" type="number" min="${P.irpY}" max="${P.irpEY}" value="${g.f}"><span>년</span></div><span>~</span><div class="in"><input class="sgT" type="number" min="${P.irpY}" max="${P.irpEY}" value="${g.t}"><span>년</span></div><button type="button" class="sgX" aria-label="구간 ${i+1} 삭제"${sg.length<2?' disabled':''}>×</button><select class="sgM" aria-label="수령 방식"><option value="m"${g.mode==='m'?' selected':''}>월 금액</option><option value="u"${g.mode==='u'?' selected':''}>자동</option><option value="a"${g.mode==='a'?' selected':''}>잔액 전부</option></select><div class="in sgA-w"${g.mode==='a'?' hidden':''}><input class="sgA" type="number" min="0" placeholder="${g.mode==='u'?'자동':'0'}" value="${g.mode==='m'&&g.amt?g.amt:''}"${g.mode==='u'?' disabled title="잔액 ÷ 종료까지 남은 개월로 해마다 자동 계산"':''}><span>만원</span></div><span class="sgi" data-base="${kf}~${kt}년차 · ${cut} · ${n}년${g.mode==='a'?' · 그해 잔액을 모두 인출':''}">${kf}~${kt}년차 · ${cut} · ${n}년${g.mode==='a'?' · 그해 잔액을 모두 인출':''}</span></div>`}).join('')}
+function readSegs(){return [...$('dSegs').querySelectorAll('.sg')].map(r=>({f:+r.querySelector('.sgF').value||P.irpY,t:+r.querySelector('.sgT').value||P.irpEY,mode:r.querySelector('.sgM').value,amt:parseFloat(r.querySelector('.sgA').value)||0}))}
+$('dSegs').addEventListener('change',e=>{const sg=readSegs();const r=e.target.closest('.sg'),i=[...$('dSegs').children].indexOf(r);
+  if(e.target.classList.contains('sgT')&&sg[i+1])sg[i+1].f=Math.max(sg[i+1].f,sg[i].t+1);
+  if(e.target.classList.contains('sgF')&&sg[i-1])sg[i-1].t=Math.min(sg[i-1].t,sg[i].f-1);
+  custFromSegs(sg);SEGSIG='';reD()});
+$('dSegs').addEventListener('click',e=>{const x=e.target.closest('.sgX');if(!x)return;const sg=readSegs(),i=[...$('dSegs').children].indexOf(x.closest('.sg'));const rm=sg.splice(i,1)[0];
+  if(sg[i-1])sg[i-1].t=Math.max(sg[i-1].t,rm.t);else if(sg[i])sg[i].f=Math.min(sg[i].f,rm.f);custFromSegs(sg);SEGSIG='';reD()});
+$('dSegAdd').addEventListener('click',()=>{const sg=readSegs(),L=sg[sg.length-1];
+  if(L.mode==='m'&&L.t<P.irpEY)sg.push({f:L.t+1,t:P.irpEY,mode:'m',amt:L.amt});
+  else{let i=-1;for(let j=sg.length-1;j>=0;j--)if(sg[j].mode==='m'&&sg[j].t>sg[j].f){i=j;break}
+    if(i<0){toast('더 나눌 연도가 없습니다');return}
+    const g=sg[i],mid=Math.ceil((g.f+g.t+1)/2);sg.splice(i+1,0,{f:mid,t:g.t,mode:'m',amt:g.amt});g.t=mid-1}
+  custFromSegs(sg);SEGSIG='';reD()});
+$('dC').addEventListener('click',()=>{CUST={m:{},all:{}};const n=P.pre13?5:10;for(let y=P.irpY;y<P.irpY+n;y++)CUST.m[y]=P.small;CUST.all[P.irpY+n]=true;reD()});
+$('dB').addEventListener('click',()=>{CUST={m:{},all:{}};sim(P,'B',RES.mine,P.jobOn).rows.forEach(o=>{if(o.y>=P.irpY&&o.wd>0){const mo=Math.max(1,monthsIn(o.y));CUST.m[o.y]=Math.round(o.wd/1e4/mo)}});reD()});
+$('dClr').addEventListener('click',()=>{CUST={m:{},all:{}};reD()});
+const s1=$('s1'),s2=$('s2'),tip=$('tip');let G1=null;
+try{$('netOn').checked=localStorage.getItem('retire-sim-net')==='1'}catch(e){}
+$('netOn').addEventListener('change',()=>{try{localStorage.setItem('retire-sim-net',$('netOn').checked?'1':'0')}catch(e){}draw1()});
+function niceStep(v){const p=10**Math.floor(Math.log10(v));const n=v/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+function draw1(){
+  if(!RES)return;const R0=RES.grid[sel.s+sel.h],r=R0.rows.concat(R0.xrows.map(o=>({...o,x:1})));const W=s1.clientWidth,H=s1.clientHeight;if(!W)return;
+  const m={l:48,r:6,t:22,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b,n=r.length,bw=iw/n;
+  const D=r.map(o=>({x:o.x,a:o.age,w:o.wage/o.f,p:o.nps/o.f,i:o.irp/o.f,o:o.oth/o.f,t:o.tax/o.f,h:o.ins/o.f,l:o.living/o.f,net:o.net/o.f}));
+  const NET=$('netOn').checked;D.forEach(d=>{const g=d.w+d.p+d.i+d.o,k=NET&&g>0?Math.max(0,Math.min(1,d.net/g)):1;d.k=k;d.cut=g*(1-k)});
+  const tot=D.map(d=>d.w+d.p+d.i+d.o).sort((a,b)=>a-b),liv=P.living*1e4*12;
+  const step=niceStep(Math.max(liv*1.45,tot[Math.floor(n*.85)]||0)/4),ym=step*4;
+  const Y=v=>m.t+ih-Math.min(v,ym)/ym*ih;let g=`<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="color-mix(in srgb,var(--bad) 8%,transparent)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--bad)" stroke-opacity=".45" stroke-width="1.5"/></pattern></defs>`;
+  for(let t=0;t<=4;t++){const v=t*step,yy=Y(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="var(--rule)"/><text x="${m.l-8}" y="${yy+4}" text-anchor="end">${t?fmt(v):'0'}</text>`}
+  const ev=[1,2,5,10].find(k=>bw*k>=38)||10,gap=Math.min(3,bw*.22);
+  const xi=D.findIndex(d=>d.x);if(xi>0){const xx=m.l+xi*bw;g+=`<rect x="${xx}" y="${m.t}" width="${W-m.r-xx}" height="${ih}" fill="var(--ink)" opacity=".05"/><line x1="${xx}" x2="${xx}" y1="${m.t-14}" y2="${m.t+ih}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${xx-4}" y="${m.t-4}" text-anchor="end" style="fill:var(--ink2);font-size:11px;font-weight:700">기대수명 ${P.life}세 →</text>`}
+  g+=`<defs>${['W','N','I','O','B'].map(k=>`<linearGradient id="gv${k}" x1="0" x2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--c${k}) 62%,#000)"/><stop offset=".3" style="stop-color:color-mix(in srgb,var(--c${k}) 40%,#fff)"/><stop offset=".58" style="stop-color:var(--c${k})"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--c${k}) 52%,#000)"/></linearGradient>`).join('')}</defs>`;
+  D.forEach((d,i)=>{const x=m.l+i*bw+gap/2,w=Math.max(1,bw-gap);let base=0;const op=d.x?' fill-opacity=".55"':'';{const tt=d.w*d.k+d.p*d.k+d.i*d.k+d.o*d.k+(NET&&d.cut>0?d.cut:0),yt=Y(tt),rr=Math.min(4,w/3);g+=`<clipPath id="bc${i}"><rect x="${x.toFixed(1)}" y="${yt.toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0)-yt+rr+2).toFixed(1)}" rx="${rr}"/></clipPath><g clip-path="url(#bc${i})">`}
+    for(const[v,c]of[[d.w*d.k,'var(--cW)'],[d.p*d.k,'var(--cN)'],[d.i*d.k,'var(--cI)'],[d.o*d.k,'var(--cO)']]){if(v<=0)continue;const y0=Y(base),y1=Y(base+v);if(y0-y1>.3)g+=`<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${(y0-y1).toFixed(1)}" fill="url(#gv${c.slice(7,8)})"${op} stroke="var(--card)" stroke-width="1"/>`;base+=v}
+    if(NET&&d.cut>0){const y0=Y(base),y1=Y(base+d.cut);if(y0-y1>.3)g+=`<rect x="${(x+.5).toFixed(1)}" y="${y1.toFixed(1)}" width="${Math.max(0,w-1).toFixed(1)}" height="${(y0-y1).toFixed(1)}" fill="url(#gvB)" fill-opacity=".42"/><rect x="${(x+.5).toFixed(1)}" y="${y1.toFixed(1)}" width="${Math.max(0,w-1).toFixed(1)}" height="${(y0-y1).toFixed(1)}" fill="url(#hatch)" stroke="var(--bad)" stroke-opacity=".55" stroke-dasharray="2 2"/>`}g+='</g>';
+    {const mo=Math.round(base/12/1e4);if(mo>0&&Y(0)-Y(base)>=16&&(bw>=38||(d.a-D[0].a)%ev===0))g+=`<text x="${(x+w/2).toFixed(1)}" y="${(Y(0)-4).toFixed(1)}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:light-dark(#fff,#0c1410);opacity:.92">${bw>=50?'월 ':''}${mo.toLocaleString('ko-KR')}만</text>`}
+    if(base>ym)g+=`<path d="M${x} ${m.t+6}l${w/2} -6l${w/2} 6z" fill="var(--cI)"/><text x="${Math.min(W-m.r-30,x+w/2)}" y="${m.t-6}" text-anchor="middle" style="fill:var(--cI);font-weight:700">${fmt(base)} · 월 ${Math.round(base/12/1e4).toLocaleString('ko-KR')}만</text>`;
+    if((d.a-D[0].a)%ev===0)g+=`<text x="${x+w/2}" y="${H-22}" text-anchor="middle" style="fill:var(--ink2)">${mA(d.a)}세</text><text x="${x+w/2}" y="${H-6}" text-anchor="middle" style="font-size:11px">${P.birth+d.a}</text>`});
+  const ly=Y(liv);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${ly}" y2="${ly}" stroke="var(--liv)" stroke-width="2" stroke-dasharray="6 4"/>`;$('livKT').textContent=`필요 생활비 월 ${P.living.toLocaleString('ko-KR')}만 (연 ${fmt(liv)})`;
+  g+=`<rect id="hv" x="0" y="${m.t}" width="${bw}" height="${ih}" fill="var(--ink)" opacity="0"/>`;
+  s1.innerHTML=g;G1={m,bw,D,ih,W};$('lgCut').hidden=!NET;$('c1s').textContent=NET?'현재가치 · 연간 · 세후':'현재가치 · 연간 · 세전';{const t=s1.querySelector('#livT'),bg=s1.querySelector('#livBg');if(t&&bg){const b=t.getBBox();bg.setAttribute('x',b.x-10);bg.setAttribute('y',b.y-5);bg.setAttribute('width',b.width+20);bg.setAttribute('height',b.height+10)}}$('livLg').textContent=`필요 생활비 (월 ${P.living.toLocaleString('ko-KR')}만)`;
+}
+s1.addEventListener('pointermove',e=>{if(!G1)return;const bx=s1.getBoundingClientRect(),x=e.clientX-bx.left,i=Math.floor((x-G1.m.l)/G1.bw);const d=G1.D[i];const hv=s1.querySelector('#hv');
+  if(!d){tip.classList.remove('on');if(hv)hv.setAttribute('opacity',0);return}
+  hv.setAttribute('x',G1.m.l+i*G1.bw);hv.setAttribute('opacity',.06);
+  tip.innerHTML=`<b>${mA(d.a)}세</b>${d.x?' <span style="color:var(--ink3)">기대수명 후 · 참고</span>':''}<br>${d.w?`근로 ${fmt(d.w)}<br>`:''}${d.p?`국민연금${d.x?'(유족 60%)':''} ${fmt(d.p)}<br>`:''}${d.i?`퇴직연금 ${fmt(d.i)}<br>`:''}${d.o?`기타 소득 ${fmt(d.o)}<br>`:''}${d.t||d.h?`<span style="color:var(--bad)">− 세금 ${fmt(d.t)} · 건보 등 ${fmt(d.h)}</span><br>`:''}세후 합계 <b>${fmt(d.net)}</b> / 생활비 ${fmt(d.l)}`;
+  const tx=Math.max(70,Math.min(G1.W-70,G1.m.l+(i+.5)*G1.bw));tip.style.left=tx+'px';tip.style.top=(G1.m.t+10)+'px';tip.style.transform='translate(-50%,0)';tip.classList.add('on')});
+s1.addEventListener('pointerleave',()=>{tip.classList.remove('on');const hv=s1.querySelector('#hv');if(hv)hv.setAttribute('opacity',0)});
+function draw2(){
+  if(!RES)return;const W=s2.clientWidth,H=s2.clientHeight;if(!W)return;
+  const m={l:48,r:12,t:12,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const S=ST.map(s=>({s,d:RES.grid[s+sel.h].rows.map(o=>({a:o.age,v:o.pot/o.f}))}));
+  const all=S.flatMap(x=>x.d.map(d=>d.v));const step=niceStep((Math.max(0,...all)-Math.min(0,...all))/4||1);
+  const lo=Math.floor(Math.min(0,...all)/step)*step,hi=Math.ceil(Math.max(0,...all)/step)*step||step;
+  const a0=S[0].d[0].a,a1=S[0].d[S[0].d.length-1].a;
+  const X=a=>m.l+(a-a0)/(a1-a0||1)*iw,Y=v=>m.t+(hi-v)/(hi-lo)*ih;
+  let g='';for(let v=lo;v<=hi+1;v+=step){const yy=Y(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="${Math.abs(v)<1?'var(--ink2)':'var(--rule)'}"/><text x="${m.l-8}" y="${yy+4}" text-anchor="end">${Math.abs(v)<1?'0':fmt(v)}</text>`}
+  const pyr=iw/(a1-a0||1),ev=[1,2,5,10].find(k=>pyr*k>=38)||10;for(let a=a0;a<=a1;a++)if((a-a0)%ev===0)g+=`<text x="${X(a)}" y="${H-22}" text-anchor="middle" style="fill:var(--ink2)">${mA(a)}세</text><text x="${X(a)}" y="${H-6}" text-anchor="middle" style="font-size:11px">${P.birth+a}</text>`;
+  const col={A:'var(--cW)',B:'var(--cN)',C:'var(--cI)',D:'var(--cD)'};
+  [...S].sort(x=>x.s===sel.s?1:-1).forEach(x=>{const on=x.s===sel.s,pts=x.d.map(d=>X(d.a).toFixed(1)+','+Y(d.v).toFixed(1));
+    g+=`<polyline fill="none" stroke="${col[x.s]}" stroke-width="${on?2.5:1.5}" stroke-linejoin="round" opacity="${on?1:.55}" points="${pts.join(' ')}"/>`;
+    if(on){const l=x.d[x.d.length-1];g+=`<circle cx="${X(l.a)}" cy="${Y(l.v)}" r="4" fill="${col[x.s]}"/>`}});
+  s2.innerHTML=g;
+}
+const ro1=new ResizeObserver(draw1);ro1.observe(s1);const ro2=new ResizeObserver(draw2);ro2.observe(s2);
+const TKEY='retire-sim-tab';
+function showTab(id){for(const b of document.querySelectorAll('.tabbar button')){const on=b.dataset.p===id;b.setAttribute('aria-selected',on);$(b.dataset.p).hidden=!on}try{localStorage.setItem(TKEY,id)}catch(e){}}
+document.querySelector('.tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.p)});
+try{const t=localStorage.getItem(TKEY);if(t&&document.querySelector(`.tabbar button[data-p="${t}"]`))showTab(t)}catch(e){}
+{const pop=$('pop'),hd=$('pophd'),PKEY='retire-sim-pop';
+ const place=(x,y)=>{const w=pop.offsetWidth,h=pop.offsetHeight;x=Math.min(innerWidth-60,Math.max(60-w,x));y=Math.min(innerHeight-40,Math.max(0,y));pop.style.left=x+'px';pop.style.top=y+'px';return[x,y]};
+ const open=()=>{pop.hidden=false;let s=null;try{s=JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){}
+   if(s)place(s[0],s[1]);else place((innerWidth-pop.offsetWidth)/2,Math.max(20,(innerHeight-pop.offsetHeight)/2));$('popX').focus()};
+ const close=()=>{pop.hidden=true;$('whyOpen').focus()};
+ $('whyOpen').addEventListener('click',()=>pop.hidden?open():close());$('popX').addEventListener('click',close);
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)close()});
+ let d=null;hd.addEventListener('pointerdown',e=>{if(e.target.closest('.popx'))return;d={x:e.clientX-pop.offsetLeft,y:e.clientY-pop.offsetTop};hd.setPointerCapture(e.pointerId);pop.classList.add('drag')});
+ hd.addEventListener('pointermove',e=>{if(d)place(e.clientX-d.x,e.clientY-d.y)});
+ const end=()=>{if(!d)return;d=null;pop.classList.remove('drag');try{localStorage.setItem(PKEY,JSON.stringify([pop.offsetLeft,pop.offsetTop]))}catch(e){}};
+ hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+ addEventListener('resize',()=>{if(!pop.hidden)place(pop.offsetLeft,pop.offsetTop)})}
+$('mx').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)return;sel={s:b.dataset.s,h:+b.dataset.h};matrix();detail()});
+addEventListener('resize',()=>{if(RES)timeline()});$('f').addEventListener('input',()=>run());
+const MKEY='retire-sim-b10man';
+$('b10').addEventListener('input',()=>{try{localStorage.setItem(MKEY,$('b10').value)}catch(e){}});
+$('b10On').addEventListener('change',()=>{if($('b10On').checked){let m=null;try{m=localStorage.getItem(MKEY)}catch(e){}const i=$('b10');if(m&&+m>0){i.value=m;run()}i.focus();i.select()}});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('othAdd').addEventListener('click',()=>{const L=readOth();const last=L[L.length-1];L.push({nm:`기타 소득 ${L.length+1}`,pay:50,from:last?last.from:P.retAge,to:last?last.to:90,inf:true,hi:false});renderOth(L);if(!$('othOn').checked)$('othOn').checked=true;run();const n=document.querySelectorAll('#othList .oi-nm');n[n.length-1].focus();n[n.length-1].select()});
+$('othList').addEventListener('click',e=>{const x=e.target.closest('.oi-x');if(!x)return;const rows=[...document.querySelectorAll('#othList .oi')],i=rows.indexOf(x.closest('.oi'));const L=readOth();L.splice(i,1);L.forEach((o,j)=>{if(/^기타 소득 \d+$/.test(o.nm))o.nm=`기타 소득 ${j+1}`});renderOth(L);run()});
+function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+function defUI(){const u=!!myDef();$('reset').textContent=u?'내 기본값 불러오기':'예시값으로';$('reset').title=u?'저장해 둔 내 기본값으로 되돌립니다':'처음 제공된 예시값으로 되돌립니다';$('factory').hidden=!u}
+$('saveDef').addEventListener('click',()=>{const v=read();try{localStorage.setItem(UKEY,JSON.stringify(v))}catch(e){toast('저장하지 못했습니다');return}defUI();toast('지금 조건을 내 기본값으로 저장했습니다')});
+$('reset').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}load();sel=null;run();toast(myDef()?'내 기본값을 불러왔습니다':'예시값으로 되돌렸습니다')});
+$('factory').addEventListener('click',()=>{const b=$('factory');if(!b.dataset.arm){b.dataset.arm='1';b.textContent='한 번 더 누르면 초기화';clearTimeout(b.t);b.t=setTimeout(()=>{delete b.dataset.arm;b.textContent='처음 예시값'},3000);return}delete b.dataset.arm;b.textContent='처음 예시값';try{localStorage.removeItem(UKEY);localStorage.removeItem(KEY)}catch(e){}load();sel=null;defUI();run();toast('처음 예시값으로 되돌렸습니다')});
+
+function buildReport(){
+  const b=RES.best,bm=RES.bestMine,r=RES.grid[sel.s+sel.h],d=new Date(),M=1e4;
+  const vals=Object.values(RES.grid).map(x=>x.final),worst=Math.min(...vals);
+  const alt=sim(P,b.s,b.h,!P.jobOn),jd=P.jobOn?b.r.final-alt.final:alt.final-b.r.final;
+  const w=n=>Math.round(n).toLocaleString('ko-KR'),mAdj=h=>h<0?1+.005*h:1+.006*h;
+  const dlx=(t,rows)=>`<div><h4>${t}</h4><dl>${rows.map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl></div>`;
+  const inp=[
+    dlx('기본 정보',[['출생 연월',`${P.birth}.${String(P.bm).padStart(2,'0')}`],['정년 퇴직',`${P.retAge}세`],['기대수명',`${P.life}세`],['월 생활비',`${w(P.living)}만원`],['퇴직 시 금융자산',`${w(P.asset)}만원`]]),
+    dlx('퇴직금 · IRP',[['퇴직금(세전)',`${w(P.sev)}만원`],['근속연수',`${P.svc}년`],['본인분+수익',`${w(P.own)}만원`],['수령 기간',`${ymL(RES.iIdx)} ~ ${ymL(RES.eIdx)}`],[`${P.pre13?6:1}~10년차 월`,`${w(RES.bM1)}만원 ${P.b10>0?'(직접)':'(자동)'}`],['11년차~ 월',RES.bM11?`약 ${w(RES.bM11)}만원`:'–'],['2013.3 이전 가입',P.pre13?'예':'아니오']]),
+    dlx('국민연금',[['정상 개시 월액',`${w(P.nps)}만원`],['정상 개시',`${ymL(RES.nIdx)} (${P.npsNorm}세)`],['내가 정한 개시',`${ymL(RES.nIdx+RES.mine)} · ${shName(RES.mine)}`],['내 개시 월액',`${w(P.nps*mAdj(RES.mine))}만원`],['재직자 감액',P.cut?'반영':'미반영']]),
+    dlx('재취업 · 기타 소득',[['재취업',P.jobOn?`${P.jobFrom}~${P.jobTo}세 · 월 ${w(P.jobPay)}만원`:'없음'],['기타 소득',P.othOn&&(P.oth||[]).some(o=>o.pay>0)?P.oth.filter(o=>o.pay>0).map(o=>`${esc(o.nm)} · ${o.from}~${o.to}세 · 월 ${w(o.pay)}만원${o.inf?'':' (고정)'}${o.hi?' (건보)':''}`).join('<br>'):'없음']]),
+    dlx('세금 · 건강보험',[['피부양자 가능',P.depOk?'예':'아니오'],['재산분 건보료',`월 ${P.hiProp}만원`]]),
+    dlx('운용 · 전략',[['연 운용수익률',`${P.ret}%`],['연 물가상승률',`${P.infl}%`],['C 1~10년차 월',`${w(P.small)}만원`],['C 11년차 일시 인출',P.cLump?'예':'아니오']])].join('');
+  const sh=RES.sh;
+  const mxt=`<table class="rt"><thead><tr><th>퇴직연금 \\ 국민연금</th>${sh.map(h=>`<th>${shName(h)}${h===RES.mine?' · 내 선택':''}<small style="display:block;font-weight:400;color:var(--ink3)">${ageL(RES.na*12+h)} 개시</small></th>`).join('')}</tr></thead><tbody>${ST.map(st=>`<tr><td>${st} ${STRAT[st]}</td>${sh.map(h=>{const x=RES.grid[st+h],isB=b.s===st&&b.h===h,isS=sel.s===st&&sel.h===h;return`<td class="${isB?'best':''}${isS?' sel':''}">${isB?'★ ':''}${fmt(x.final)}<small>세금·건보 ${fmt(x.taxSum+x.insSum)}${x.short!==null?` · ${mA(x.short)}세 부족`:''}</small></td>`}).join('')}</tr>`).join('')}</tbody></table>`;
+  const npsTot=r.rows.reduce((a,o)=>a+o.nps/o.f,0),irpTot=r.rows.reduce((a,o)=>a+o.irp/o.f,0),wTot=r.rows.reduce((a,o)=>a+o.wage/o.f,0);
+  const selL=`<ul class="rsel"><li>조합 <b>${STRAT[sel.s]} + 국민연금 ${shName(sel.h)}</b>${sel.s===b.s&&sel.h===b.h?' (추천과 같음)':''}</li><li>${P.life}세 순자산 <b>${fmt(r.final)}원</b> (현재가치)${sel.s===b.s&&sel.h===b.h?'':` · 추천보다 ${fmt(b.r.final-r.final)}원 적음`}</li><li>국민연금 개시 <b>${ymL(RES.nIdx+sel.h)}</b> (${ageL(RES.na*12+sel.h)}) · 월 <b>${w(P.nps*mAdj(sel.h))}만원</b></li><li>퇴직연금 수령 합계 <b>${fmt(irpTot)}원</b> · 국민연금 합계 <b>${fmt(npsTot)}원</b> (현재가치)</li><li>근로소득 합계 <b>${fmt(wTot)}원</b> (현재가치)</li><li>세금 <b>${fmt(r.taxSum)}원</b> · 건보 등 <b>${fmt(r.insSum)}원</b> (명목)</li><li>생활비 부족 ${r.short===null?'<b>없음</b>':`<b style="color:var(--bad)">${mA(r.short)}세부터</b>`}</li><li>건강보험 ${($('hiInfo').innerText.split('\n')[0]||'').replace('선택 조합 기준 · ','')}</li></ul>`;
+  const chart=(id,cap,lg)=>{const sv=$(id);if(!sv||!sv.clientWidth)return'';const c=sv.cloneNode(true);c.removeAttribute('id');c.setAttribute('viewBox',`0 0 ${sv.clientWidth} ${sv.clientHeight}`);c.setAttribute('preserveAspectRatio','xMidYMid meet');c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));return`<figure><figcaption>${cap}</figcaption>${c.outerHTML}${lg?lg.outerHTML.replace(/ id="[^"]*"/g,''):''}</figure>`};
+  const same=sel.s===b.s&&sel.h===b.h;
+  const plan=(c,cls,tag)=>{const x=c.r,irpT=x.rows.reduce((a,o)=>a+o.irp/o.f,0),npsT=x.rows.reduce((a,o)=>a+o.nps/o.f,0);
+    const irpD={A:'퇴직 시 일시금으로 한 번에 수령',B:`${ymL(RES.iIdx)}~${ymL(RES.eIdx)} 기간에 나눠 수령 (${P.pre13?6:1}~10년차 월 ${w(RES.bM1)}만${RES.bM11?`, 11년차~ 월 약 ${w(RES.bM11)}만`:''})`,C:`${P.pre13?6:1}~10년차 월 ${w(P.small)}만 → 11년차 ${P.cLump?'잔액 일시 인출':'부터 나눠 수령'}`,D:'구간별로 직접 정한 금액으로 수령'}[c.s];
+    return`<div class="rplan ${cls}"><span class="tg">${tag}</span><h4>${STRAT[c.s]} + 국민연금 ${shName(c.h)}</h4><div class="big">${fmt(x.final)}원</div><em>${P.life}세 시점 순자산 (현재가치)</em>
+    <ul><li><i>퇴직연금</i>${irpD}</li><li><i>국민연금</i>${ymL(RES.nIdx+c.h)} (${ageL(RES.na*12+c.h)}) 개시 · 월 ${w(P.nps*mAdj(c.h))}만원</li><li><i>수령 합계</i>퇴직연금 ${fmt(irpT)} · 국민연금 ${fmt(npsT)} (현재가치)</li><li><i>세금·건보</i>${fmt(x.taxSum+x.insSum)}원 (세금 ${fmt(x.taxSum)} · 건보 등 ${fmt(x.insSum)}, 명목)</li><li><i>생활비 부족</i>${x.short===null?'없음':`<b style="color:var(--bad)">${mA(x.short)}세부터</b>`}</li></ul></div>`};
+  const lgs=[$('f1').nextElementSibling,$('f2').nextElementSibling],fa=$('p-fa'),faH=fa.hidden;if(faH){fa.hidden=false;draw2()}
+  const tl=$('tl').cloneNode(true);tl.removeAttribute('id');
+  const yt=$('yt').cloneNode(true);yt.removeAttribute('id');
+  const notes=document.querySelector('#p-nt .notes');
+  return `<div class="rh"><div><h1>퇴직설계 시뮬레이션 보고서</h1><p class="rmeta">작성일 ${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} · 2026년 세법·보험료율 기준 추정치 · 금액 단위 만원</p></div><p class="rmeta">출생 ${P.birth}.${String(P.bm).padStart(2,'0')} · 정년 ${P.retAge}세 · 기대수명 ${P.life}세</p></div>
+  <section><h2>▣ 자산 운영 방안 · 추천 vs 선택</h2><div class="rcmp">${plan(b,'rec','★ 퇴직설계 시뮬레이터가 추천하는 자산 운영 방안')}${plan({s:sel.s,h:sel.h,r},'mine',same?'선택한 자산 운영 방안 (추천과 같음)':'선택한 자산 운영 방안')}</div>
+   <div class="rkpi r4"><div><span>내 개시 시점 최적</span><b>${fmt(bm.r.final)}원</b><em>${SHORT[bm.s]} · ${ageL(RES.na*12+RES.mine)} 개시</em></div>
+   <div><span>재취업 효과 (추천 기준)</span><b style="color:var(${jd>=0?'--good':'--bad'})">${jd>=0?'+':''}${fmt(jd)}원</b><em>${P.jobFrom}~${P.jobTo}세 ${P.jobOn?'근무 시':'근무하면'}</em></div>
+   <div><span>가장 불리한 조합 대비</span><b>+${fmt(b.r.final-worst)}원</b><em>추천 조합 기준</em></div>
+   <div><span>추천 vs 선택 차이</span><b${same?'':' style="color:var(--bad)"'}>${same?'없음':'−'+fmt(b.r.final-r.final)+'원'}</b><em>${P.life}세 순자산 (현재가치)</em></div></div></section>
+  <div class="rselgrp"><div class="rselhd"><span class="tg">선택한 자산 운영 방안</span><b>${STRAT[sel.s]} + 국민연금 ${shName(sel.h)}</b><em>${P.life}세 순자산 ${fmt(r.final)}원${same?' · 추천과 같음':` · 추천보다 ${fmt(b.r.final-r.final)}원 적음`}</em></div>
+  <section><h2>1. 입력 조건</h2><div class="rin">${inp}</div></section>
+  <section><h2>2. 조합별 비교 · 기대수명 시점 순자산(현재가치)</h2>${mxt}<div class="cmt">${$('npsCmt').innerHTML}</div></section>
+  <section><h2>3. 선택한 자산 운영 방안 상세</h2>${selL}<div class="rtl">${tl.outerHTML}</div></section>
+  <section class="rch"><h2>4. 그래프</h2>${chart('s1',$('c1t').textContent+' · '+$('c1s').textContent,lgs[0])}${chart('s2','금융자산 추이 · '+$('c2s').textContent,lgs[1])}${(faH&&(fa.hidden=true),'')}</section>
+  <section class="rflow"><h2>5. 연도별 현금흐름 · ${SHORT[sel.s]} + 국민연금 ${shName(sel.h)} (명목)</h2><p class="runit">금액 단위: 만원 · 금액 계 (월) = 세후 수입 ÷ 그해 받는 개월 수</p><div class="ryt yt">${yt.outerHTML}</div></section>
+  </div>
+  <section class="rflow"><h2>▣ 퇴직 자산 계산 기준</h2>${notes?`<div class="notes">${notes.innerHTML}</div>`:''}</section>
+  <p class="rfoot">이 보고서는 입력값과 2026년 세법·보험료율을 바탕으로 한 추정치입니다. 부양가족 공제, 재산 요건, 법 개정, 실제 운용 성과 등에 따라 결과가 달라질 수 있습니다. 실제 수령액과 세금은 국민연금공단·금융회사·세무 전문가에게 확인하세요.</p>`;
+}
+{const dg=$('rep'),hd=dg.querySelector('.rtool');let st=null,ox=0,oy=0;
+  hd.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button'))return;st={x:e.clientX-ox,y:e.clientY-oy};hd.setPointerCapture(e.pointerId)});
+  hd.addEventListener('pointermove',e=>{if(!st)return;const r=dg.getBoundingClientRect(),mx=innerWidth/2+r.width/2-60,my=innerHeight/2+r.height/2-40;ox=Math.max(-mx,Math.min(mx,e.clientX-st.x));oy=Math.max(-(innerHeight-r.height)/2,Math.min(my,e.clientY-st.y));dg.style.translate=`${ox}px ${oy}px`});
+  const end=()=>{st=null};hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  hd.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;ox=oy=0;dg.style.translate=''});
+  dg.addEventListener('close',()=>{ox=oy=0;dg.style.translate=''})}
+$('repOpen').addEventListener('click',()=>{if(!RES)return;$('repBody').innerHTML=buildReport();$('rep').showModal();$('repBody').parentElement.scrollTop=0});
+$('repX').addEventListener('click',()=>$('rep').close());
+$('rep').addEventListener('click',e=>{if(e.target===$('rep'))$('rep').close()});
+$('repPrint').addEventListener('click',()=>{const pa=$('printArea');pa.innerHTML=`<div class="rpaper">${$('repBody').innerHTML}</div>`;const done=()=>{pa.innerHTML='';window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);try{window.print()}catch(e){done();toast('이 화면에서는 인쇄를 열 수 없습니다. 브라우저의 인쇄(Ctrl+P)를 이용하세요')}});
+window.addEventListener('beforeprint',()=>{const pa=$('printArea');if($('rep').open&&!pa.innerHTML)pa.innerHTML=`<div class="rpaper">${$('repBody').innerHTML}</div>`});
+
+{const GK='retire-sim-grp',grps=[...document.querySelectorAll('#f .grp')];let st={};try{st=JSON.parse(localStorage.getItem(GK)||'{}')}catch(e){}
+ const DEFC={'재취업':1,'기타 소득':1,'세금 · 건강보험':1,'운용 · 전략 설정':1};
+ grps.forEach(g=>{const h=g.querySelector('h2'),k=h.textContent.trim();g.dataset.k=k;h.setAttribute('role','button');h.tabIndex=0;h.insertAdjacentHTML('beforeend','<span class="gs"></span>');
+   const set=c=>{g.classList.toggle('closed',c);h.setAttribute('aria-expanded',!c)};set(k in st?!!st[k]:!!DEFC[k]);
+   const tg=()=>{set(!g.classList.contains('closed'));st[k]=g.classList.contains('closed')?1:0;try{localStorage.setItem(GK,JSON.stringify(st))}catch(e){}};
+   h.addEventListener('click',tg);h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}})});
+ const all=c=>{grps.forEach(g=>{g.classList.toggle('closed',c);g.querySelector('h2').setAttribute('aria-expanded',!c);st[g.dataset.k]=c?1:0});try{localStorage.setItem(GK,JSON.stringify(st))}catch(e){}};
+ $('gOpen').addEventListener('click',()=>all(false));$('gClose').addEventListener('click',()=>all(true))}
+function grpSum(){document.querySelectorAll('.k1').forEach(e=>e.textContent=P.pre13?6:1);const G={},w=v=>Math.round(v).toLocaleString('ko-KR'),L=(P.oth||[]).filter(o=>o.pay>0);
+  G['기본 정보']=`${P.birth}.${String(P.bm).padStart(2,'0')} · 정년 ${P.retAge} · 수명 ${P.life}`;
+  G['퇴직금 · 퇴직연금(IRP)']=`${fmt(P.sev*1e4)} · ${ymL(RES.iIdx)}~${ymL(RES.eIdx)}`;
+  G['국민연금']=`월 ${w(P.nps)}만 · ${ymL(RES.nIdx+RES.mine)}`;
+  G['재취업']=P.jobOn?`${P.jobFrom}~${P.jobTo}세 · 월 ${w(P.jobPay)}만`:'안 함';
+  G['기타 소득']=P.othOn&&L.length?`${L.length}개 · 월 ${w(L.reduce((t,o)=>t+o.pay,0))}만`:'없음';
+  G['세금 · 건강보험']=P.depOk?'피부양 가능':'피부양 불가';
+  G['운용 · 전략 설정']=`수익 ${P.ret}% · 물가 ${P.infl}%`;
+  document.querySelectorAll('#f .grp').forEach(g=>{const e=g.querySelector('h2 .gs');if(e)e.textContent=G[g.dataset.k]||''})}
+defUI();
+load();run();
+}
+
+{const $=i=>document.getElementById(i),dlg=$('help'),hm=$('helpMain'),links=[...dlg.querySelectorAll('.hnav a')];
+ $('helpOpen').addEventListener('click',()=>{const n=document.querySelector('#p-nt .notes');if(n)$('helpNotes').innerHTML=n.innerHTML;dlg.showModal();hm.scrollTop=0;mark()});
+ $('helpX').addEventListener('click',()=>dlg.close());
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+ links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const t=document.querySelector(a.getAttribute('href'));if(t)hm.scrollTo({top:t.offsetTop-hm.offsetTop-12,behavior:'smooth'});pin=a;pinT=Date.now();links.forEach(x=>x.classList.toggle('on',x===a))}));
+ let pin=null,pinT=0;
+ const mark=()=>{if(pin&&Date.now()-pinT<1200)return;pin=null;let cur=links[0];for(const a of links){const t=document.querySelector(a.getAttribute('href'));if(t&&t.offsetTop-hm.offsetTop-40<=hm.scrollTop)cur=a}links.forEach(a=>a.classList.toggle('on',a===cur))};
+ hm.addEventListener('scroll',mark,{passive:true})}
+</script>
+</body>
+</html>
