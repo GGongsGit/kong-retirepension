@@ -489,7 +489,8 @@ main{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden;pa
 <body>
 <header class="top">
 <div class="ttl"><h1>퇴직설계 시뮬레이터</h1><p>재취업 · 국민연금 개시 시점 · 퇴직연금 인출 방법에 따라 기대수명까지 남는 자산을 비교합니다</p></div>
-<div class="r"><button type="button" class="chip chipbtn" id="helpOpen" aria-haspopup="dialog" title="모든 항목 설명 보기"><span aria-hidden="true">ⓘ</span> 2026년 세법·보험료율 기준 추정치 · 설명서</button><a class="btn jump" href="#cond">조건 수정</a><button class="btn rbtn" type="button" id="repOpen" aria-haspopup="dialog" title="전체 내역 요약 보고서 보기 · 인쇄">📄 보고서</button><button class="btn" type="button" id="saveDef" title="지금 입력한 조건을 기본값으로 저장합니다">내 값으로 저장</button><button class="btn" type="button" id="reset">예시값으로</button><button class="btn ghost" type="button" id="factory" hidden title="처음 제공된 예시값으로 되돌리고 저장한 내 기본값을 지웁니다">처음 예시값</button></div>
+<div class="r"><button type="button" class="chip chipbtn" id="helpOpen" aria-haspopup="dialog" title="모든 항목 설명 보기"><span aria-hidden="true">ⓘ</span> 2026년 세법·보험료율 기준 추정치 · 설명서</button><a class="btn jump" href="#cond">조건 수정</a><button class="btn rbtn" type="button" id="repOpen" aria-haspopup="dialog" title="전체 내역 요약 보고서 보기 · 인쇄">📄 보고서</button><button class="btn" type="button" id="fileSave" title="지금 입력한 모든 조건을 내 컴퓨터에 파일(.json)로 저장합니다">파일로 저장</button><button class="btn" type="button" id="fileLoad" title="저장해 둔 파일(.json)을 불러와 조건을 그대로 되살립니다">파일 불러오기</button><input type="file" id="fileIn" accept=".json,application/json" hidden>
+<button class="btn" type="button" id="saveDef" title="지금 입력한 조건을 기본값으로 저장합니다">내 값으로 저장</button><button class="btn" type="button" id="reset">예시값으로</button><button class="btn ghost" type="button" id="factory" hidden title="처음 제공된 예시값으로 되돌리고 저장한 내 기본값을 지웁니다">처음 예시값</button></div>
 </header>
 <div class="wrap">
 <aside id="cond">
@@ -1075,6 +1076,24 @@ function grpSum(){document.querySelectorAll('.k1').forEach(e=>e.textContent=P.pr
   G['세금 · 건강보험']=P.depOk?'피부양 가능':'피부양 불가';
   G['운용 · 전략 설정']=`수익 ${P.ret}% · 물가 ${P.infl}%`;
   document.querySelectorAll('#f .grp').forEach(g=>{const e=g.querySelector('h2 .gs');if(e)e.textContent=G[g.dataset.k]||''})}
+
+{const PFX='retire-sim',FLASH='retire-sim-flash';let DL=null;
+ try{if(window.claude&&typeof claude.use==='function')claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+ const pack=()=>{const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(PFX)&&k!==FLASH)d[k]=localStorage.getItem(k)}return{app:'retire-sim',ver:1,savedAt:new Date().toISOString(),data:d}};
+ $('fileSave').addEventListener('click',async()=>{try{save(read())}catch(e){}
+   const js=JSON.stringify(pack(),null,1),t=new Date(),z=n=>String(n).padStart(2,'0'),fn=`퇴직설계_${P.birth}년생_${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}.json`;
+   if(DL){try{await DL.save({filename:fn,data:js});toast('파일로 저장했습니다 · 다음에 "파일 불러오기"로 여세요')}catch(e){const c=e&&e.code;if(c==='declined')return;toast(c==='rate_limited'?'저장 창이 이미 열려 있습니다. 잠시 후 다시 눌러 주세요':c==='host_unavailable'?'이 앱에서는 파일 저장이 안 됩니다. 브라우저나 컴퓨터에서 열어 주세요':'파일로 저장하지 못했습니다')}return}
+   if(window.claude){toast('저장 기능을 준비 중입니다. 잠시 후 다시 눌러 주세요');return}
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([js],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);toast('파일로 저장했습니다')});
+ $('fileLoad').addEventListener('click',()=>$('fileIn').click());
+ $('fileIn').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;let o=null;
+   try{o=JSON.parse(await f.text())}catch(x){toast('파일을 읽을 수 없습니다');return}
+   if(!o||o.app!=='retire-sim'||!o.data||typeof o.data!=='object'){toast('퇴직설계 시뮬레이터에서 저장한 파일이 아닙니다');return}
+   const ent=Object.entries(o.data).filter(([k,v])=>k.startsWith(PFX)&&typeof v==='string');if(!ent.length){toast('파일에 저장된 조건이 없습니다');return}
+   try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(PFX))localStorage.removeItem(k)}
+     ent.forEach(([k,v])=>localStorage.setItem(k,v));localStorage.setItem(FLASH,f.name)}catch(x){toast('불러오지 못했습니다');return}
+   location.reload()});
+ try{const fl=localStorage.getItem(FLASH);if(fl){localStorage.removeItem(FLASH);setTimeout(()=>toast(`"${fl}" 파일을 불러왔습니다`),300)}}catch(e){}}
 defUI();
 load();run();
 }
