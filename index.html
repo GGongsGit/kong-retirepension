@@ -86,7 +86,8 @@ aside{background:var(--side);border-right:1px solid var(--rule)}
 .pair{display:flex;gap:6px}
 .pair .in{width:auto}
 .pair .y{width:80px}.pair .m{width:58px}
-.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0;font-size:13.5px;color:var(--ink2);cursor:default}
+.sw input{cursor:pointer}
 .sw input{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:18px;border-radius:99px;background:var(--rule2);position:relative;cursor:pointer;margin:0;transition:background .15s}
 .sw input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
 .sw input:checked{background:var(--nps)}
@@ -779,7 +780,7 @@ function run(){
    $('bInfo').innerHTML=`수령 기간 <b>${ymL(iIdx)} ~ ${ymL(eIdx)}</b> (${dur(per)})${eIdx>lifeEnd?`<br>기대수명(${ymL(lifeEnd)}) 뒤 ${dur(eIdx-lifeEnd)}분은 표·타임라인에 참고로 표시하고, 순자산은 그때 남은 IRP 잔액을 세후로 더해 계산합니다`:''}${eWant>eIdx?`<br><span class="w">기대수명 뒤 3년까지만 보여 ${ymL(eIdx)}로 맞춤</span>`:''}<br>B 기간 맞춤 · ${P.pre13?6:1}~10년차 월 <b>${m1.toLocaleString('ko-KR')}만원</b> ${P.b10>0?'(직접 입력, C 연차쌓기도 같은 금액)':'(자동, 첫해 기준)'}${has11&&!m11?`<br>11년차 <b>${ymL(y11)}</b>에는 남은 잔액이 없습니다`:has11?`<br>11년차 <b>${ymL(y11)}</b>부터 월 약 <b>${m11.toLocaleString('ko-KR')}만원</b> (잔액 ÷ 남은 개월, 해마다 다시 계산)`:'<br>종료 연월이 11년차 전이라 40% 감면 구간이 없습니다'}${dry?'<br><span class="w">${P.pre13?6:1}~10년차 월 수령액이 커서 11년차 전에 잔액이 바닥납니다</span>':''}${over?'<br><span class="w">연금수령 한도를 넘는 해가 있어 넘는 부분은 퇴직소득세 감면이 없습니다</span>':''}${per<60?'<br><span class="w">퇴직연금을 연금으로 받으려면 보통 5년 이상 기간이 필요합니다</span>':''}${eWant<iIdx?`<br><span class="w">개시 연월보다 앞서 ${ymL(eIdx)}로 맞춤</span>`:''}`}
   STRAT.C=P.cLump?'연차 쌓기 → 11년차 일시 인출':'연차 쌓기 → 11년차부터 분할';
   SUBS.C=P.cLump?'소액 수령 후 11년차에 잔액 전부 인출':'소액 수령 후 11년차부터 종료까지 나눠 수령';
-  $('cInfo').innerHTML=(cMan?'${P.pre13?6:1}~10년차 금액은 위 퇴직연금 칸의 직접 입력값을 씁니다<br>':'')+(P.cLump?`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>에 잔액 전부 인출, 이후 수령 없음`:`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>부터 ${ymL(eIdx)}까지 잔액 ÷ 남은 개월로 수령`);
+  $('cInfo').innerHTML=(cMan?'1~10년차 금액은 위 퇴직연금 칸의 직접 입력값을 씁니다<br>':'')+(P.cLump?`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>에 잔액 전부 인출, 이후 수령 없음`:`${P.pre13?6:1}~10년차 월 ${P.small}만원 → <b>${ymL(y11)}</b>부터 ${ymL(eIdx)}까지 잔액 ÷ 남은 개월로 수령`);
   summary();matrix();detail();if(typeof grpSum==='function')try{grpSum()}catch(e){}
 }
 
@@ -1118,6 +1119,7 @@ function grpSum(){document.querySelectorAll('.k1').forEach(e=>e.textContent=P.pr
      ent.forEach(([k,v])=>localStorage.setItem(k,v));localStorage.setItem(FLASH,f.name)}catch(x){toast('불러오지 못했습니다');return}
    if(h)await putLast(h);location.reload()}
  try{const fl=localStorage.getItem(FLASH);if(fl){localStorage.removeItem(FLASH);setMine();setTimeout(()=>toast(`"${fl}" 파일을 불러왔습니다`),300)}}catch(e){}}
+document.addEventListener('click',e=>{const l=e.target.closest('label.sw');if(l&&e.target.tagName!=='INPUT')e.preventDefault()},true);
 defUI();
 load();run();
 }
