@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",
 h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.2}
 .num{font-variant-numeric:tabular-nums}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(2vw,16px);border-bottom:1px solid var(--rule)}
-.top h1{font-size:20px;font-weight:750}
+.top h1{font-size:29px;font-weight:900;letter-spacing:.01em;line-height:1.1;padding:0 3px 3px 0;color:light-dark(#4f6b3a,#a9c48a);text-shadow:1px 1px 0 light-dark(#2f4321,#4a6236),2px 2px 3px light-dark(rgba(30,45,20,.25),rgba(0,0,0,.55))}
 .ttl{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
 .top p{margin:0;color:var(--ink3);font-size:13px}
 .top .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -496,7 +496,7 @@ main{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden;pa
 </head>
 <body>
 <header class="top">
-<div class="ttl"><h1>퇴직설계 시뮬레이터</h1><p>재취업 · 국민연금 개시 시점 · 퇴직연금 인출 방법에 따라 기대수명까지 남는 자산을 비교합니다</p></div>
+<div class="ttl"><h1>퇴직 설계 시뮬레이터</h1><p>재취업 · 국민연금 개시 시점 · 퇴직연금 인출 방법에 따라 기대수명까지 남는 자산을 비교합니다</p></div>
 <span class="mode ex" id="modeTag" role="status">현재 예시값이 표시되어 있습니다</span>
 <div class="r"><button type="button" class="chip chipbtn" id="helpOpen" aria-haspopup="dialog" title="모든 항목 설명 보기"><span aria-hidden="true">ⓘ</span> 2026년 세법·보험료율 기준 추정치 · 설명서</button><a class="btn jump" href="#cond">조건 수정</a><button class="btn rbtn" type="button" id="repOpen" aria-haspopup="dialog" title="전체 내역 요약 보고서 보기 · 인쇄">📄 보고서</button><button class="btn" type="button" id="fileSave" title="입력값은 브라우저에 남지 않습니다 · 닫거나 새로고침하기 전에 파일(.json)로 저장하세요">파일로 저장</button><button class="btn" type="button" id="fileLoad" title="저장해 둔 파일(.json)을 불러와 조건을 그대로 되살립니다">파일 불러오기</button><input type="file" id="fileIn" accept=".json,application/json" hidden>
 </div>
